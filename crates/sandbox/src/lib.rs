@@ -29,7 +29,9 @@
 #![forbid(unsafe_code)]
 
 mod canary;
-#[cfg(target_os = "linux")]
+// The seccomp filters are written for the 64-bit architectures; 32-bit Linux (ARMv6 Raspberry Pi)
+// falls back to `unsupported`, so every confined launch is refused there.
+#[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "riscv64")))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -164,19 +166,19 @@ fn confined(target: u32, args: &[OsString]) -> Result<std::convert::Infallible> 
     platform::exec(checked.program(), checked.args())
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "riscv64")))]
 use linux as platform;
 #[cfg(target_os = "macos")]
 use macos as platform;
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "riscv64")), target_os = "macos")))]
 use unsupported as platform;
 
 /// Platforms without confinement: every launch is refused.
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "riscv64")), target_os = "macos")))]
 mod unsupported {
     use super::{Command, OsString, Path, Result, SandboxError, Support, policy::Checked};
 
-    const WHY: &str = "GridCraft confines programs on Linux and macOS only";
+    const WHY: &str = "GridCraft confines programs on 64-bit Linux and macOS only";
 
     pub fn support() -> Support {
         Support::Unsupported(WHY.into())
@@ -238,7 +240,7 @@ fn close_inherited_descriptors() -> Result<()> {
 }
 
 /// Replaces this process with `program` (the confining platforms).
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "riscv64")), target_os = "macos"))]
 fn exec_unix(program: &Path, args: &[OsString]) -> Result<std::convert::Infallible> {
     use std::os::unix::process::CommandExt as _;
     let mut cmd = Command::new(program);
