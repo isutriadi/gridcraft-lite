@@ -11,6 +11,8 @@
 name: ARMv6
 
 on:
+  push:
+    branches: [port/armv6]   # integration test only; not part of the pull request
   workflow_dispatch:
     inputs:
       version:
