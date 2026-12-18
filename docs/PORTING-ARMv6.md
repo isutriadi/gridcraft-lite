@@ -42,3 +42,17 @@ Periksa `/proc/meminfo`, `/proc/<pid>/status` dan `vmstat 1`. Catat proses yang 
 - [wordcraft-lite](https://github.com/isutriadi/wordcraft-lite/blob/main/docs/PORTING-ARMv6.md)
 - [gridcraft-lite](https://github.com/isutriadi/gridcraft-lite/blob/main/docs/PORTING-ARMv6.md)
 - [deckcraft-lite](https://github.com/isutriadi/deckcraft-lite/blob/main/docs/PORTING-ARMv6.md)
+
+## Hasil: penggambar OpenGL (glow)
+
+18 Desember 2026. GUI memakai wgpu secara bawaan, yang butuh OpenGL ES 3 atau Vulkan; GPU Pi 1 hanya OpenGL ES 2.
+Fitur Cargo `glow` mengganti penggambar ke OpenGL (egui_glow) tanpa mengubah antarmuka:
+
+```sh
+cargo build --release -p gridcraft --no-default-features --features glow
+```
+
+Diperiksa: `cargo check` dan `cargo clippy -D warnings` lolos untuk kedua fitur (`wgpu` bawaan dan `glow`) di x86_64;
+GUI hasil build `glow` dibuka di PC dengan software GL (Mesa llvmpipe) dan memuat tabel 1.000 baris berformula.
+Puncak RAM di PC x86_64 dengan software GL: sekitar 170 MB (100 baris) sampai 200 MB (10.000 baris).
+Itu bukan angka Pi 1: penggambar software ikut memakan RAM dan pointer 64-bit lebih besar. Belum diuji di ARMv6.

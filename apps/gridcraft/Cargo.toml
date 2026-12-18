@@ -10,11 +10,19 @@ description = "GridCraft desktop app"
 [lints]
 workspace = true
 
+[features]
+# The renderer. `wgpu` (the default) is what every release uses. `glow` draws with OpenGL ES 2 /
+# OpenGL 2.1 instead, for hardware without Vulkan, Metal or DirectX 12 and without OpenGL ES 3
+# (Raspberry Pi 1: build with `--no-default-features --features glow`). Pick one.
+default = ["wgpu"]
+wgpu = ["eframe/wgpu"]
+glow = ["eframe/glow"]
+
 [dependencies]
 gridcraft-engine = { workspace = true }
 gridcraft-ui-egui = { workspace = true }
 gridcraft-sandbox = { workspace = true }
-eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "clipboard"] }
+eframe = { workspace = true, features = ["default_fonts", "accesskit", "wayland", "x11", "clipboard"] }
 egui = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
