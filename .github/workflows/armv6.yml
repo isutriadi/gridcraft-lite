@@ -44,7 +44,7 @@ jobs:
       - name: Install the cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf qemu-user-static
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross binutils-arm-linux-gnueabihf qemu-user-static
           rustup toolchain install stable --profile minimal --target arm-unknown-linux-musleabihf
           rustup default stable
 
