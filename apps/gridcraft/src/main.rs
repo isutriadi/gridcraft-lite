@@ -21,6 +21,8 @@ mod apple_events;
 mod build_channel;
 mod build_flavor;
 #[cfg(any(target_os = "windows", target_os = "macos", test))]
+// Only the wgpu renderer has instance and backend settings to apply.
+#[cfg(feature = "wgpu")]
 mod graphics;
 mod launch_profile;
 mod logging;
@@ -91,7 +93,20 @@ impl eframe::App for App {
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| windows.show(app, ui));
     }
+    // eframe's `App::on_exit` takes the GL context only when its `glow` feature is on.
+    #[cfg(feature = "glow")]
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.finish();
+    }
+    #[cfg(not(feature = "glow"))]
     fn on_exit(&mut self) {
+        self.finish();
+    }
+}
+
+impl App {
+    /// What a quit does, whichever renderer is built (`App::on_exit` calls it).
+    fn finish(&mut self) {
         print::finish_pending_jobs();
         save_prefs(&self.app);
         // A ready update installs once the process has exited. The macOS exit below skips
@@ -113,7 +128,7 @@ impl eframe::App for App {
         // run-and-return. `on_exit` only runs once the app exists, never on a failed start.
         #[cfg(target_os = "macos")]
         std::process::exit(0);
-    }
+        }
 }
 
 /// The settings folder: the validated nightly profile, else the platform's own folder
