@@ -128,7 +128,7 @@ impl App {
         // run-and-return. `on_exit` only runs once the app exists, never on a failed start.
         #[cfg(target_os = "macos")]
         std::process::exit(0);
-        }
+    }
 }
 
 /// The settings folder: the validated nightly profile, else the platform's own folder
