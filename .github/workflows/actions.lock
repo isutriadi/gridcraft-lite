@@ -3,6 +3,8 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/armv6.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/ci.yml': []
     '.github/workflows/freebsd.yml': []
     '.github/workflows/house-rules.yml': []

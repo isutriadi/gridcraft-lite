@@ -1,0 +1,136 @@
+# ARMv6 builds for the Raspberry Pi 1 (BCM2835), and the release that publishes them.
+#
+# Run it from the Actions tab. Leave `version` empty to only build and check; give a version such
+# as v0.1.0 to also create that tag and a GitHub Release with the binaries attached.
+#
+# The CLI is built with a cross compiler and checked three ways before anything is published: no
+# ARMv7-only instruction in the binary, ARMv6 in its ELF attributes, and a run under an emulated
+# ARM1176 (the Pi 1 core). The GUI build (OpenGL ES 2 renderer, `glow`) runs in an Alpine armhf
+# container under QEMU, which is slow (hours); it is off by default, and its binary is added to the
+# release afterwards only if it succeeds, so it never blocks the release of the CLI.
+name: ARMv6
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tag to create and publish, for example v0.1.0 (empty: build only)'
+        required: false
+        type: string
+      gui:
+        description: 'Also build the GUI in an emulated Alpine armhf container (slow, experimental)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # `gh release create` and `gh release upload`, used only when a version is given
+
+concurrency:
+  group: armv6-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross binutils-arm-linux-gnueabihf qemu-user-static
+          rustup toolchain install stable --profile minimal --target arm-unknown-linux-musleabihf
+          rustup default stable
+
+      - name: Build gridcraft-cli for ARMv6
+        env:
+          # The Debian cross gcc defaults to ARMv7; force the Pi 1 core (ARM1176JZF-S, VFPv2, ARM mode)
+          # for Rust code, C dependencies and the link step.
+          CARGO_TARGET_ARM_UNKNOWN_LINUX_MUSLEABIHF_LINKER: arm-linux-gnueabihf-gcc
+          CARGO_TARGET_ARM_UNKNOWN_LINUX_MUSLEABIHF_RUSTFLAGS: >-
+            -C target-cpu=arm1176jzf-s -C target-feature=+crt-static -C link-self-contained=yes
+            -C link-arg=-march=armv6 -C link-arg=-marm -C link-arg=-mfpu=vfp -C link-arg=-mfloat-abi=hard
+          CFLAGS_arm_unknown_linux_musleabihf: -march=armv6 -marm -mfpu=vfp -mfloat-abi=hard
+          CC_arm_unknown_linux_musleabihf: arm-linux-gnueabihf-gcc
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: s
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
+        run: cargo build --locked --release --target arm-unknown-linux-musleabihf -p gridcraft-cli
+
+      - name: Check that the binary is ARMv6
+        run: |
+          bin=target/arm-unknown-linux-musleabihf/release/gridcraft-cli
+          file "$bin"
+          arm-linux-gnueabihf-readelf -A "$bin" | grep -E 'Tag_CPU_arch|Tag_FP_arch|Tag_THUMB_ISA_use'
+          # Instructions that do not exist on ARMv6 (movw/movt, bit-field and divide instructions).
+          n=$(arm-linux-gnueabihf-objdump -d "$bin" | grep -cE '\b(movw|movt|ubfx|sbfx|bfi|bfc|cbz|cbnz|udiv|sdiv)\b' || true)
+          echo "ARMv7-only instructions: $n"
+          [ "$n" = 0 ]
+          # Run it on an emulated ARM1176: an ARMv7 instruction would fail here.
+          out=$(qemu-arm-static -cpu arm1176 "$bin" eval '=SUM(1,2,3)*2')
+          echo "eval =SUM(1,2,3)*2 -> $out"
+          [ "$out" = 12 ]
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp target/arm-unknown-linux-musleabihf/release/gridcraft-cli dist/gridcraft-cli-armv6-musl
+          (cd dist && sha256sum gridcraft-cli-armv6-musl > SHA256SUMS-cli && ls -l)
+
+      - name: Create the tag and the release
+        if: ${{ inputs.version != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' \
+            || { echo "version must look like v1.2.3 (got '$VERSION')" >&2; exit 1; }
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "a release for $VERSION already exists" >&2; exit 1
+          fi
+          cat > notes.md <<EOT
+          Binaries for ARMv6 (Raspberry Pi 1/Zero), built from ${GITHUB_SHA}.
+
+          - gridcraft-cli-armv6-musl: static, runs on any ARMv6 Linux. Checked for ARMv7-only instructions and run on an emulated ARM1176. Not yet tested on real hardware.
+          - gridcraft-armv6-musl-glow, when present: the desktop app with the OpenGL renderer (added by the GUI build; needs Alpine/musl, X11 and OpenGL ES 2 or software Mesa).
+          EOT
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "GridCraft Lite $VERSION (ARMv6)" --notes-file notes.md --prerelease \
+            dist/gridcraft-cli-armv6-musl dist/SHA256SUMS-cli
+
+  gui:
+    if: ${{ inputs.gui }}
+    needs: cli
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Emulate ARM
+        run: docker run --privileged --rm tonistiigi/binfmt --install arm
+
+      # Alpine armhf is built for ARMv6, so the toolchain, libc and every C dependency match the Pi 1.
+      # The result links dynamically against musl and loads X11 and OpenGL at run time, as on the Pi.
+      - name: Build gridcraft (glow renderer) in Alpine armhf
+        run: |
+          docker run --rm --platform linux/arm/v6 -v "$PWD":/src -w /src alpine:3.25 sh -euc '
+            apk add --no-cache rust cargo build-base pkgconf libx11-dev libxkbcommon-dev libxcb-dev mesa-dev
+            cargo build --locked --release -p gridcraft --no-default-features --features glow
+            strip target/release/gridcraft
+          '
+          mkdir -p dist
+          cp target/release/gridcraft dist/gridcraft-armv6-musl-glow
+          (cd dist && sha256sum gridcraft-armv6-musl-glow > SHA256SUMS-gui && ls -l)
+
+      - name: Add the GUI to the release
+        if: ${{ inputs.version != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" dist/gridcraft-armv6-musl-glow dist/SHA256SUMS-gui
