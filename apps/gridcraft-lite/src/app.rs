@@ -1174,13 +1174,19 @@ impl App {
             self.touched = true;
             return self.drop_drag(drag, x, y);
         }
+        if self.popup.is_some() {
+            return self.popup_release(x, y);
+        }
         if let Some(files) = &mut self.files {
             let chosen = files.release(x, y);
             self.choose_file(chosen);
             return Ok(());
         }
         if self.form.is_some() {
+            let before = self.form.as_ref().map_or(R::default(), Form::extent);
             let reply = self.form.as_mut().map_or(Reply::Stay, |f| f.release(x, y));
+            let after = self.form.as_ref().map_or(before, Form::extent);
+            self.mark(before.join(after));
             return self.reply(reply);
         }
         Ok(())
@@ -1191,7 +1197,7 @@ impl App {
             return self.drag_to(x, y);
         }
         if self.popup.is_some() {
-            return self.popup_motion(x, y);
+            return self.popup_motion(x, y, dragged);
         }
         if let Some(files) = &mut self.files {
             if dragged {
@@ -1199,7 +1205,12 @@ impl App {
                 let r = files.r;
                 self.mark(r);
             }
-        } else if self.form.is_none() && !self.on_bar {
+        } else if let Some(form) = &mut self.form {
+            if form.motion(x, y, dragged) {
+                let r = form.extent();
+                self.mark(r);
+            }
+        } else if !self.on_bar {
             let over = self.tool_at(x, y);
             self.point_at(over);
             self.hover(x, y);

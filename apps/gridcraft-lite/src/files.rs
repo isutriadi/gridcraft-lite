@@ -97,18 +97,7 @@ impl Files {
         c.raised(self.r);
         c.fill(R::new(self.r.x + EDGE, self.r.y + EDGE, self.r.w - 2 * EDGE, BAR - 2), SELECT);
         c.styled(self.r.x + 9, self.r.y + EDGE, &self.title, 0xffffff, true);
-        let (left, top) = (self.r.x + EDGE, self.r.y + EDGE + BAR);
-        let seen = c.clipped(R::new(left, top, WIDTH, HEIGHT));
-        if seen.empty() {
-            return;
-        }
-        let pixels = self.dialog.render();
-        for y in seen.y..seen.bottom() {
-            let from = ((y - top) * WIDTH + seen.x - left) as usize;
-            if let Some(row) = pixels.get(from..from + seen.w as usize) {
-                c.row(seen.x, y, seen.w).copy_from_slice(row);
-            }
-        }
+        c.paste(R::new(self.r.x + EDGE, self.r.y + EDGE + BAR, WIDTH, HEIGHT), self.dialog.render());
     }
 }
 

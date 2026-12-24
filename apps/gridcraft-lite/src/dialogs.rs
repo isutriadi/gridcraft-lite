@@ -1,9 +1,10 @@
 //! What each dialog asks, and the engine commands its answers become.
 use gridcraft_core::{CellRef, RangeRef, col_to_letters};
 use gridcraft_engine::{Session, display, regional, selection};
-use gridcraft_model::{BorderStyle, Color, HAlign, ObjRef, Orientation, PatternType, Sheet, Style, Underline, VAlign, Workbook};
+use gridcraft_model::{BorderStyle, Color, Fill, HAlign, ObjRef, Orientation, PatternType, Sheet, Style, Underline, VAlign, Workbook};
 use serde_json::{Value as Json, json};
 
+use crate::colors;
 use crate::edit::{canonical, local};
 use crate::form::{Field, Form, number};
 use crate::lang::{fill, tr};
@@ -14,35 +15,6 @@ pub(crate) const SAVES: [&str; 4] = ["xlsx", "csv", "tsv", "html"];
 pub(crate) const PICTURES: [&str; 3] = ["png", "jpg", "jpeg"];
 pub(crate) const FONTS: [&str; 6] = ["Arial", "Calibri", "Courier New", "DejaVu Sans", "Tahoma", "Times New Roman"];
 pub(crate) const SIZES: [&str; 14] = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "28", "36", "48"];
-/// The first two are no colour: which one depends on what is coloured.
-pub(crate) const COLORS: [(&str, &str); 26] = [
-    ("Automatic", "auto"),
-    ("No Fill", "none"),
-    ("Black", "#000000"),
-    ("White", "#FFFFFF"),
-    ("Red", "#FF0000"),
-    ("Bright Green", "#00FF00"),
-    ("Blue", "#0000FF"),
-    ("Yellow", "#FFFF00"),
-    ("Pink", "#FF00FF"),
-    ("Turquoise", "#00FFFF"),
-    ("Dark Red", "#800000"),
-    ("Green", "#008000"),
-    ("Dark Blue", "#000080"),
-    ("Dark Yellow", "#808000"),
-    ("Violet", "#800080"),
-    ("Teal", "#008080"),
-    ("Orange", "#FF9900"),
-    ("Brown", "#993300"),
-    ("Light Gray", "#C0C0C0"),
-    ("Gray", "#808080"),
-    ("Pale Red", "#FFC7CE"),
-    ("Pale Orange", "#FFCC99"),
-    ("Pale Yellow", "#FFFFCC"),
-    ("Pale Green", "#CCFFCC"),
-    ("Pale Blue", "#CCE5FF"),
-    ("Pale Violet", "#CC99FF"),
-];
 type Table = [(&'static str, &'static str)];
 pub(crate) const BORDERS: [(&str, &str); 12] = [
     ("None", "none"),
@@ -172,15 +144,15 @@ fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_owned()).collect()
 }
 
-/// The name of a colour in the lists, or the first item of them.
-fn color_name(wb: &Workbook, c: Color, none: &'static str) -> &'static str {
-    let Some([r, g, b]) = c.resolve(&wb.theme).filter(|_| c != Color::Auto) else { return none };
-    name_of(&COLORS, &format!("#{r:02X}{g:02X}{b:02X}"))
+/// A colour of the workbook as a dialog's field has it.
+pub(crate) fn color_text(wb: &Workbook, c: Color, none: &'static str) -> String {
+    let Some([r, g, b]) = c.resolve(&wb.theme).filter(|_| c != Color::Auto) else { return none.to_owned() };
+    colors::text(u32::from_be_bytes([0, r, g, b]))
 }
 
-/// Colours to choose from: the automatic one, or none at all.
-pub(crate) fn colors(none: &'static str) -> Vec<String> {
-    std::iter::once(none.to_owned()).chain(COLORS[2..].iter().map(|c| c.0.to_owned())).collect()
+/// The fill of a cell, for its field and for the toolbar.
+pub(crate) fn fill_text(wb: &Workbook, fill: &Fill) -> String {
+    if fill.pattern == PatternType::None { "No Fill".to_owned() } else { color_text(wb, fill.fg, "Automatic") }
 }
 
 fn pick(id: &'static str, label: &'static str, table: &Table, now: &str) -> Field {
@@ -457,7 +429,7 @@ fn sheet_form(p: &Place, name: &str) -> Option<Form> {
             let fields = vec![
                 pick("kind", "Shape", &SHAPES, "Rectangle"),
                 Field::text("text", "Text", ""),
-                Field::choice("fill", "Fill color", colors("No Fill"), "White"),
+                Field::color("fill", "Fill color", "No Fill", "#FFFFFF"),
             ];
             Form::new("shape", "Shape", fields, &OK)
         }
@@ -561,7 +533,6 @@ fn format_cells(p: &Place) -> Form {
         VAlign::Distributed => VAlign::Justify,
         v => v,
     };
-    let fill = if st.fill.pattern == PatternType::None { "No Fill" } else { color_name(p.wb, st.fill.fg, "Automatic") };
     let merged = p.sh.merge_at(p.at).is_some();
     let fields = vec![
         Field::choice("category", "Category", strings(&CATEGORIES), if code == "General" { "General" } else { "Custom" }),
@@ -578,15 +549,15 @@ fn format_cells(p: &Place) -> Form {
         Field::check("merge", "Merge cells", merged).tab(1),
         Field::choice("font", "Font", fonts(&st.font.name), &st.font.name).tab(2),
         Field::text("size", "Size", number(f64::from(st.font.size))).tab(2),
-        Field::choice("color", "Color", colors("Automatic"), color_name(p.wb, st.font.color, "Automatic")).tab(2),
+        Field::color("color", "Color", "Automatic", &color_text(p.wb, st.font.color, "Automatic")).tab(2),
         Field::check("bold", "Bold", st.font.bold).tab(2),
         Field::check("italic", "Italic", st.font.italic).tab(2),
         Field::check("underline", "Underline", st.font.underline != Underline::None).tab(2),
         Field::check("strike", "Strikethrough", st.font.strike).tab(2),
         pick("border", "Border", &BORDERS, "").tab(3),
         pick("style", "Line style", &LINES, if st.borders.bottom.style == BorderStyle::Double { "Double" } else { "Thin" }).tab(3),
-        Field::choice("lines", "Color", colors("Automatic"), "Automatic").tab(3),
-        Field::choice("fill", "Cell color", colors("No Fill"), fill).tab(4),
+        Field::color("lines", "Color", "Automatic", "Automatic").tab(3),
+        Field::color("fill", "Cell color", "No Fill", &fill_text(p.wb, &st.fill)).tab(4),
         Field::check("locked", "Locked", st.protection.locked).tab(5),
         Field::check("hidden", "Hidden", st.protection.hidden).tab(5),
         Field::note(tr("These work once the sheet is protected.")).tab(5),
@@ -685,16 +656,13 @@ fn apply_format(p: &Place, f: &Form) -> Answer {
         steps.push(("home.fontSize", json!({"size": size(&f.get("size"))?})));
     }
     if f.changed("color") {
-        steps.push(("home.fontColor", json!({"color": value_of(&COLORS, &f.get("color"))})));
+        steps.push(("home.fontColor", json!({"color": colors::param(&f.get("color"))})));
     }
     if f.changed("fill") {
-        steps.push(("home.fillColor", json!({"color": value_of(&COLORS, &f.get("fill"))})));
+        steps.push(("home.fillColor", json!({"color": colors::param(&f.get("fill"))})));
     }
     if let Some(preset) = value_of(&BORDERS, &f.get("border")) {
-        steps.push((
-            "home.borders",
-            json!({"preset": preset, "style": value_of(&LINES, &f.get("style")), "color": value_of(&COLORS, &f.get("lines"))}),
-        ));
+        steps.push(("home.borders", json!({"preset": preset, "style": value_of(&LINES, &f.get("style")), "color": colors::param(&f.get("lines"))})));
     }
     if f.changed("merge") {
         steps.push((if f.on("merge") { "home.mergeCells" } else { "home.unmergeCells" }, json!({})));
@@ -919,8 +887,8 @@ fn simple(p: &Place, f: &Form, button: usize) -> Answer {
         }
         "shape" => {
             let mut params = json!({"kind": value_of(&SHAPES, &text("kind")), "text": text("text"), "at": p.at.a1()});
-            if let Some(color) = value_of(&COLORS, &text("fill")).filter(|c| c.starts_with('#')) {
-                params["fill"] = json!(color);
+            if colors::rgb(&text("fill")).is_some() {
+                params["fill"] = json!(text("fill"));
             }
             one("insert.shape", params)
         }
@@ -1274,7 +1242,7 @@ mod tests {
         let mut s = session();
         let mut f = build(&mut s, "formatCells").expect("a dialog");
         assert!(submit(&s, &f, 0, None).is_ok_and(|steps| steps.is_empty()), "an untouched dialog changes nothing");
-        for (id, v) in [("category", "Number"), ("decimals", "1"), ("h", "Center"), ("size", "14"), ("fill", "Yellow"), ("border", "All")] {
+        for (id, v) in [("category", "Number"), ("decimals", "1"), ("h", "Center"), ("size", "14"), ("fill", "#3366FF"), ("border", "All")] {
             set(&mut f, id, v);
         }
         let undo = s.active().map(|d| d.undo.len());

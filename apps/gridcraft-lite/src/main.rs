@@ -7,6 +7,7 @@ mod appicon;
 mod canvas;
 mod cells;
 mod chrome;
+mod colors;
 mod dialogs;
 mod edit;
 mod files;

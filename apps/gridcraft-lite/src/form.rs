@@ -3,7 +3,7 @@
 use crate::lang::{fill, tr};
 
 use crate::canvas::{Canvas, FACE, INK, LIGHT, R, SELECT, SHADE};
-use crate::dialogs::{COLORS, value_of};
+use crate::colors::{self, Picked, Picker};
 use crate::fonts::{UI, fonts};
 
 pub(crate) const LINE_H: i32 = 18;
@@ -40,8 +40,6 @@ pub(crate) struct List {
     pub r: R,
     /// The items are words of the program, shown translated, and not names or suggestions.
     pub words: bool,
-    /// Each item is a colour of [`COLORS`] and shows it.
-    pub swatches: bool,
 }
 
 impl List {
@@ -50,7 +48,7 @@ impl List {
         let (under, over) = (window.bottom() - below.bottom(), below.y - window.y);
         let h = want.min(under.max(over));
         let y = if h <= under { below.bottom() } else { below.y - h };
-        let mut list = Self { items, sel, top: 0, r: R::new(below.x, y, below.w, h), words, swatches: false };
+        let mut list = Self { items, sel, top: 0, r: R::new(below.x, y, below.w, h), words };
         // Wide enough for its items, within the window.
         let widest = list.items.iter().map(|i| list.shown(i)).map(|t| fonts().width(UI, t)).max().unwrap_or(0);
         let bar = if want > h || list.items.len() > 14 { 16 } else { 0 };
@@ -131,12 +129,7 @@ impl List {
             if chosen {
                 c.fill(row, SELECT);
             }
-            let indent = if self.swatches { 26 } else { 4 };
-            if let Some(color) = swatch(text).filter(|_| self.swatches) {
-                c.fill(R::new(row.x + 4, row.y + 3, 16, 12), color);
-                c.edge(R::new(row.x + 4, row.y + 3, 16, 12), SHADE, SHADE);
-            }
-            c.text_in(R::new(row.x + indent, row.y, row.w - indent, row.h), self.shown(text), if chosen { LIGHT } else { INK });
+            c.text_in(R::new(row.x + 4, row.y, row.w - 4, row.h), self.shown(text), if chosen { LIGHT } else { INK });
         }
         if many {
             let t = self.track();
@@ -148,15 +141,12 @@ impl List {
     }
 }
 
-/// The colour an item of a colour list stands for.
-fn swatch(name: &str) -> Option<u32> {
-    u32::from_str_radix(value_of(&COLORS, name)?.strip_prefix('#')?, 16).ok()
-}
-
 pub(crate) enum Kind {
     Text,
     Check(bool),
     Choice,
+    /// A colour, or the words for none of them.
+    Color(&'static str),
     List,
     /// A grid of characters.
     Palette,
@@ -216,7 +206,13 @@ impl Field {
         f.list.sel = items.iter().position(|i| i == value);
         f.list.items = items;
         f.list.words = !matches!(id, "font" | "sheet" | "column" | "column2" | "column3" | "format");
-        f.list.swatches = matches!(id, "color" | "fill" | "lines");
+        value.clone_into(&mut f.text);
+        f
+    }
+
+    /// `value` is a colour as [`Picked::Color`] has it, and `none` the words for no colour.
+    pub fn color(id: &'static str, label: &'static str, none: &'static str, value: &str) -> Self {
+        let mut f = Self::new(id, label, Kind::Color(none));
         value.clone_into(&mut f.text);
         f
     }
@@ -337,6 +333,7 @@ pub(crate) struct Form {
     pub message: String,
     pub r: R,
     open: Option<List>,
+    colors: Option<Picker>,
     down: Option<usize>,
 }
 
@@ -353,6 +350,7 @@ impl Form {
             message: String::new(),
             r: R::default(),
             open: None,
+            colors: None,
             down: None,
         };
         for f in &mut form.fields {
@@ -377,9 +375,16 @@ impl Form {
         self.focus = self.first_stop();
     }
 
+    /// A list or palette is open over the dialog and answers first.
+    fn dropped(&self) -> bool {
+        self.open.is_some() || self.colors.is_some()
+    }
+
     /// Ctrl+Tab and Ctrl+Page Down go through the tabs.
     pub fn next_tab(&mut self, back: bool) {
-        if let n @ 1.. = self.tabs.len() {
+        if let n @ 1.. = self.tabs.len()
+            && !self.dropped()
+        {
             self.open_tab((self.tab + if back { n - 1 } else { 1 }) % n);
         }
     }
@@ -427,6 +432,9 @@ impl Form {
                 _ => LABEL - 4,
             };
             all.push((f.label, room));
+            if let Kind::Color(none) = f.kind {
+                all.push((none, 140));
+            }
             // Papers and dates are names that stay as they are.
             if f.list.words && !matches!(f.id, "paper" | "date") {
                 all.extend(f.list.items.iter().map(|i| (i.as_str(), if f.half { 80 } else { 260 })));
@@ -450,7 +458,8 @@ impl Form {
 
     /// Everything the dialog paints over, its open list included.
     pub fn extent(&self) -> R {
-        self.open.as_ref().map_or(self.r, |l| self.r.join(l.r))
+        let over = self.open.as_ref().map(|l| l.r).or(self.colors.as_ref().map(|p| p.r));
+        over.map_or(self.r, |r| self.r.join(r))
     }
 
     pub fn place(&mut self, window: R) {
@@ -509,11 +518,22 @@ impl Form {
     }
 
     fn drop_list(&mut self, window: R) {
-        if let Some(f) = self.fields.get(self.focus)
-            && matches!(f.kind, Kind::Choice)
-        {
-            self.open = Some(List::drop(f.list.items.clone(), f.list.words, f.list.sel, f.list.r, window));
+        let Some(f) = self.fields.get(self.focus) else { return };
+        match f.kind {
+            Kind::Choice => self.open = Some(List::drop(f.list.items.clone(), f.list.words, f.list.sel, f.list.r, window)),
+            Kind::Color(none) => self.colors = Some(Picker::new(none, &f.text, f.list.r, window)),
+            _ => {}
         }
+    }
+
+    fn picked(&mut self, picked: Picked) -> Reply {
+        if picked == Picked::Nothing {
+            return Reply::Stay;
+        }
+        self.colors = None;
+        let (Picked::Color(color), Some(f)) = (picked, self.fields.get_mut(self.focus)) else { return Reply::Stay };
+        f.text = color;
+        Reply::Pick(f.id)
     }
 
     fn choose(&mut self, i: Option<usize>) -> Reply {
@@ -540,6 +560,10 @@ impl Form {
     }
 
     pub fn key(&mut self, key: u32, typed: Option<char>, window: R) -> Reply {
+        if let Some(colors) = &mut self.colors {
+            let picked = colors.key(key);
+            return self.picked(picked);
+        }
         if let Some(open) = &mut self.open {
             match key {
                 ESCAPE => self.open = None,
@@ -575,7 +599,7 @@ impl Form {
         let enter = matches!(key, ENTER | PAD_ENTER);
         match &mut f.kind {
             Kind::Check(on) if key == 0x20 => *on = !*on,
-            Kind::Choice if key == 0x20 || key == DOWN => self.drop_list(window),
+            Kind::Choice | Kind::Color(_) if key == 0x20 || key == DOWN => self.drop_list(window),
             Kind::Choice => {
                 if let Some(c) = typed {
                     f.list.jump(c);
@@ -621,7 +645,7 @@ impl Form {
     }
 
     pub fn press_tab(&mut self, c: &Canvas, x: i32, y: i32) -> bool {
-        let hit = if self.open.is_some() { None } else { (0..self.tabs.len()).find(|i| self.tab_rect(c, *i).has(x, y)) };
+        let hit = if self.dropped() { None } else { (0..self.tabs.len()).find(|i| self.tab_rect(c, *i).has(x, y)) };
         if let Some(i) = hit {
             self.open_tab(i);
         }
@@ -629,6 +653,10 @@ impl Form {
     }
 
     pub fn press(&mut self, x: i32, y: i32, double: bool, window: R) -> Reply {
+        if let Some(colors) = &mut self.colors {
+            let picked = colors.press(x, y);
+            return self.picked(picked);
+        }
         if let Some(open) = &mut self.open {
             if !open.r.has(x, y) {
                 self.open = None;
@@ -648,7 +676,7 @@ impl Form {
         let f = &mut self.fields[i];
         match &mut f.kind {
             Kind::Check(on) => *on = !*on,
-            Kind::Choice => self.drop_list(window),
+            Kind::Choice | Kind::Color(_) => self.drop_list(window),
             Kind::Text => {
                 f.fresh = false;
                 f.caret = f.text.chars().count();
@@ -673,14 +701,23 @@ impl Form {
         Reply::Stay
     }
 
+    /// True if there is something new to draw.
+    pub fn motion(&mut self, x: i32, y: i32, dragged: bool) -> bool {
+        self.colors.as_mut().is_some_and(|p| p.motion(x, y, dragged))
+    }
+
     pub fn release(&mut self, x: i32, y: i32) -> Reply {
+        if let Some(colors) = &mut self.colors {
+            let picked = colors.release(x, y);
+            return self.picked(picked);
+        }
         match self.down.take() {
             Some(i) if self.button(i).has(x, y) => Reply::Press(i),
             _ => Reply::Stay,
         }
     }
 
-    pub fn draw(&self, c: &mut Canvas) {
+    pub fn draw(&mut self, c: &mut Canvas) {
         c.raised(self.r);
         c.fill(R::new(self.r.x + 3, self.r.y + 3, self.r.w - 6, TITLE - 4), SELECT);
         c.styled(self.r.x + 9, self.r.y + 3, tr(&self.title), LIGHT, true);
@@ -707,6 +744,9 @@ impl Form {
         if let Some(open) = &self.open {
             open.draw(c);
         }
+        if let Some(colors) = &mut self.colors {
+            colors.draw(c);
+        }
     }
 }
 
@@ -715,7 +755,7 @@ impl Field {
         let r = self.list.r;
         let mid = r.y + (r.h - LINE_H) / 2;
         let label = if self.half { 96 } else { LABEL };
-        if matches!(self.kind, Kind::Text | Kind::Choice) {
+        if matches!(self.kind, Kind::Text | Kind::Choice | Kind::Color(_)) {
             c.text_in(R::new(r.x - label, r.y, label - 4, r.h), tr(self.label), INK);
         }
         match &self.kind {
@@ -732,9 +772,9 @@ impl Field {
                     c.dotted(R::new(r.x + 17, mid, w + 4, LINE_H));
                 }
             }
-            Kind::Text | Kind::Choice => {
+            Kind::Text | Kind::Choice | Kind::Color(_) => {
                 c.sunken(r, LIGHT);
-                let choice = matches!(self.kind, Kind::Choice);
+                let choice = !matches!(self.kind, Kind::Text);
                 let inner = R::new(r.x + 3, r.y + 2, r.w - 6 - if choice { 17 } else { 0 }, r.h - 4);
                 let lit = focus && (choice || self.fresh && !self.text.is_empty());
                 // Long text slides left to keep the caret in the box.
@@ -746,13 +786,15 @@ impl Field {
                     c.fill(R::new(inner.x, inner.y, if choice { inner.w } else { w }, inner.h), SELECT);
                 }
                 let old = c.clip(c.clipped(inner));
-                let color = swatch(&self.text).filter(|_| self.list.swatches);
+                let color = colors::rgb(&self.text).filter(|_| matches!(self.kind, Kind::Color(_)));
                 if let Some(color) = color {
                     c.fill(R::new(inner.x + 3, inner.y + 3, 16, inner.h - 6), color);
                     c.edge(R::new(inner.x + 3, inner.y + 3, 16, inner.h - 6), SHADE, SHADE);
                 }
                 let slide = slide - if color.is_some() { 22 } else { 0 };
-                c.text(inner.x + 1 - slide, mid, if choice { self.list.shown(&self.text) } else { &self.text }, if lit { LIGHT } else { INK });
+                let name = matches!(self.kind, Kind::Color(_)).then(|| colors::name(&self.text));
+                let shown = name.as_deref().unwrap_or(if choice { self.list.shown(&self.text) } else { &self.text });
+                c.text(inner.x + 1 - slide, mid, shown, if lit { LIGHT } else { INK });
                 if focus && !choice {
                     c.fill(R::new(inner.x + 1 + pen - slide, inner.y + 1, 1, inner.h - 2), if lit { SHADE } else { INK });
                 }

@@ -9,7 +9,8 @@ use serde_json::json;
 use crate::app::{App, Shown};
 use crate::canvas::{Canvas, DARK, FACE, INK, LIGHT, R, SELECT, SHADE};
 use crate::cells::{Drag, dragged, row_of, rows};
-use crate::dialogs::{self, BORDERS, COLORS, SIZES, value_of};
+use crate::colors::{self, Picked, Picker};
+use crate::dialogs::{self, BORDERS, SIZES, value_of};
 use crate::edit::Edit;
 use crate::fonts::{Type, UI, UI_BOLD, fonts};
 use crate::form::{self, LINE_H, List};
@@ -46,6 +47,7 @@ pub(crate) struct Entry {
 pub(crate) enum Popup {
     Menu { index: Option<usize>, entries: Vec<Entry>, sel: Option<usize>, r: R },
     List { act: &'static str, list: List },
+    Colors { act: &'static str, picker: Picker },
 }
 
 impl Popup {
@@ -53,6 +55,7 @@ impl Popup {
         match self {
             Self::Menu { r, .. } => *r,
             Self::List { list, .. } => list.r,
+            Self::Colors { picker, .. } => picker.r,
         }
     }
 }
@@ -215,6 +218,9 @@ impl App {
         let Some((at, tool)) = self.find_tool(name) else { return };
         let names = |table: &[(&'static str, &'static str)]| table.iter().map(|t| t.0.to_owned()).collect::<Vec<_>>();
         let style = self.style();
+        if matches!(name, "fillList" | "colorList") {
+            return self.drop_colors(name == "fillList", at, tool);
+        }
         let (act, items, now) = match name {
             "zoomList" => {
                 let zoom = self.sheet().map_or(100, |sh| sh.zoom);
@@ -222,19 +228,53 @@ impl App {
             }
             "fontList" => ("font", dialogs::fonts(&style.font.name), style.font.name.to_string()),
             "sizeList" => ("size", SIZES.map(str::to_owned).to_vec(), form::number(f64::from(style.font.size))),
-            "borderList" => ("border", names(&BORDERS), String::new()),
-            "fillList" => ("fill", dialogs::colors("No Fill"), String::new()),
-            _ => ("color", dialogs::colors("Automatic"), String::new()),
+            _ => ("border", names(&BORDERS), String::new()),
         };
         let sel = items.iter().position(|i| *i == now);
         let below = R { w: tool.w.max(130), ..tool };
         let below = R { x: below.x.min(self.c.w - below.w).max(0), ..below };
-        let words = matches!(act, "border" | "fill" | "color");
-        let mut list = List::drop(items, words, sel, below, self.c.bounds());
-        list.swatches = matches!(act, "fill" | "color");
+        let list = List::drop(items, act == "border", sel, below, self.c.bounds());
         self.mark(list.r);
         self.tool = Some(at);
         self.popup = Some(Popup::List { act, list });
+    }
+
+    fn drop_colors(&mut self, fill: bool, at: (usize, usize), tool: R) {
+        let Some(d) = self.s.active() else { return };
+        let style = self.style();
+        let (act, none, now) = if fill {
+            ("fill", "No Fill", dialogs::fill_text(&d.wb, &style.fill))
+        } else {
+            ("color", "Automatic", dialogs::color_text(&d.wb, style.font.color, "Automatic"))
+        };
+        let picker = Picker::new(none, &now, tool, self.c.bounds());
+        self.mark(picker.r);
+        self.tool = Some(at);
+        self.popup = Some(Popup::Colors { act, picker });
+    }
+
+    /// Go on after the palette of a toolbar button was used. `before` is where it was.
+    fn color_picked(&mut self, act: &str, picked: Picked, before: R) -> Result<()> {
+        match picked {
+            Picked::Color(color) => self.choose(act, &color),
+            Picked::Cancel => {
+                self.close_popup();
+                self.on_bar = false;
+                Ok(())
+            }
+            Picked::Nothing => {
+                let now = self.popup.as_ref().map_or(before, Popup::area);
+                self.mark(before.join(now));
+                Ok(())
+            }
+        }
+    }
+
+    pub(crate) fn popup_release(&mut self, x: i32, y: i32) -> Result<()> {
+        let Some(Popup::Colors { act, picker }) = &mut self.popup else { return Ok(()) };
+        let (act, before) = (*act, picker.r);
+        let picked = picker.release(x, y);
+        self.color_picked(act, picked, before)
     }
 
     /// The statistics of the status bar.
@@ -256,8 +296,8 @@ impl App {
             "font" => self.command("home.fontName", json!({"name": value})),
             "size" => self.command("home.fontSize", json!({"size": value.parse::<f64>().unwrap_or(10.0)})),
             "border" => self.command("home.borders", json!({"preset": value_of(&BORDERS, value)})),
-            "fill" => self.command("home.fillColor", json!({"color": value_of(&COLORS, value)})),
-            "color" => self.command("home.fontColor", json!({"color": value_of(&COLORS, value)})),
+            "fill" => self.command("home.fillColor", json!({"color": colors::param(value)})),
+            "color" => self.command("home.fontColor", json!({"color": colors::param(value)})),
             "total" => {
                 self.total = value_of(&TOTALS, value).unwrap_or("sum");
                 self.shown.version.0 = 0;
@@ -383,6 +423,10 @@ impl App {
         let Some(popup) = &mut self.popup else { return Ok(()) };
         let area = popup.area();
         match popup {
+            Popup::Colors { act, picker } => {
+                let (act, picked) = (*act, picker.key(typed.map_or(key, u32::from)));
+                return self.color_picked(act, picked, area);
+            }
             Popup::List { act, list } => {
                 if enter {
                     let (act, item) = (*act, list.sel.and_then(|i| list.items.get(i)).cloned());
@@ -427,6 +471,11 @@ impl App {
             return self.pick(i);
         }
         match &mut self.popup {
+            Some(Popup::Colors { act, picker }) => {
+                let (act, before) = (*act, picker.r);
+                let picked = picker.press(x, y);
+                self.color_picked(act, picked, before)
+            }
             Some(Popup::List { act, list }) if list.r.has(x, y) => {
                 let (act, r) = (*act, list.r);
                 let item = list.at(x, y).and_then(|i| list.items.get(i)).cloned();
@@ -454,7 +503,14 @@ impl App {
         }
     }
 
-    pub(crate) fn popup_motion(&mut self, x: i32, y: i32) {
+    pub(crate) fn popup_motion(&mut self, x: i32, y: i32, dragged: bool) {
+        if let Some(Popup::Colors { picker, .. }) = &mut self.popup {
+            if picker.motion(x, y, dragged) {
+                let r = picker.r;
+                self.mark(r);
+            }
+            return;
+        }
         let hit = self.entry_at(x, y);
         let over = if y < MENU_H { (0..MENUS.len()).find(|i| self.title_rect(*i).has(x, y)) } else { None };
         let Some(Popup::Menu { index, sel, r, .. }) = &mut self.popup else { return };
@@ -950,13 +1006,14 @@ impl App {
                 self.c.text(note.x + 6, y, line, INK);
             }
         }
-        if let Some(form) = self.form.as_ref().filter(|f| touches(f.extent())) {
+        if let Some(form) = self.form.as_mut().filter(|f| touches(f.extent())) {
             form.draw(&mut self.c);
         }
         if let Some(files) = self.files.as_mut().filter(|f| touches(f.r)) {
             files.draw(&mut self.c);
         }
-        match &self.popup {
+        match &mut self.popup {
+            Some(Popup::Colors { picker, .. }) if touches(picker.r) => picker.draw(&mut self.c),
             Some(Popup::List { list, .. }) if touches(list.r) => list.draw(&mut self.c),
             Some(Popup::Menu { entries, sel, r, .. }) if touches(*r) => draw_menu(&mut self.c, entries, *sel, *r),
             _ => {}
