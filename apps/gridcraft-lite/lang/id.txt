@@ -1,0 +1,606 @@
+# Bahasa Indonesia. Format: teks Inggris di kode = terjemahan
+# "@kunci" mengambil istilah dari daftar bersama Ruztpi (ruztpi-text). Huruf sesudahnya menjadi
+# huruf pintas, dan "..." ditambahkan bila teks Inggrisnya memakainya.
+
+# Judul menu
+&File = @menu.file
+&Edit = @menu.edit
+&View = @menu.view
+&Insert = S&isipkan
+F&ormat = &Format
+&Tools = @menu.tools
+&Data = &Data
+&Window = &Jendela
+&Help = @menu.help
+
+# Berkas
+&New = @file.new B
+&Open... = @file.open U
+&Close = @file.close T
+&Save = @file.save S
+Save &As... = @file.save_as A
+&Export PDF... = &Ekspor PDF...
+Page Set&up... = Pengaturan &halaman...
+Set Print A&rea = Atur a&rea cetak
+C&lear Print Area = Hapus area cetak &lama
+&Print... = @file.print C
+Propert&ies... = @file.properties P
+E&xit = @file.quit K
+
+# Sunting
+&Undo = @edit.undo U
+&Redo = @edit.redo L
+Cu&t = @edit.cut P
+&Copy = @edit.copy S
+&Paste = @edit.paste T
+Paste &Special... = Tempel &khusus...
+Fill &Down = Isi ke &bawah
+Fill Ri&ght = Isi ke ka&nan
+Ser&ies... = &Deret...
+Clear Contents = Hapus isi
+Clear &Formats = Hapus &format
+Clear &All = Hapus semu&a
+D&elete... = &Hapus sel...
+De&lete Sheet = Hapus le&mbar
+Fi&nd... = @edit.find C
+Replace... = Ganti...
+G&o To... = @go.to R
+
+# Tampilan
+&Gridlines = &Garis kisi
+&Row and Column Headers = &Judul baris dan kolom
+&Formulas = &Rumus
+Zero &Values = &Nilai nol
+Freeze &Panes = &Bekukan panel
+Freeze &Top Row = Bekukan baris &atas
+&Next Comment = &Komentar berikutnya
+&Zoom... = &Zoom...
+
+# Sisipkan
+C&ells... = &Sel...
+&Rows = &Baris
+&Columns = &Kolom
+&Worksheet = &Lembar kerja
+C&hart... = Ba&gan...
+&Symbol... = Si&mbol...
+Page &Break = Pemisah &halaman
+&Function... = &Fungsi...
+&Name... = &Nama...
+Co&mment... = K&omentar...
+&Picture... = Gamba&r...
+Sh&ape... = B&entuk...
+Hyperl&ink... = &Tautan...
+
+# Format
+Row &Height... = &Tinggi baris...
+AutoFit &Row Height = P&askan tinggi baris
+Hide R&ows = Sembunyikan &baris
+Unhide Ro&ws = Tampilkan ba&ris
+&Column Width... = &Lebar kolom...
+AutoFit Column W&idth = &Paskan lebar kolom
+Hide Colu&mns = Sembunyikan &kolom
+&Unhide Columns = Tampilkan k&olom
+Re&name Sheet... = &Ubah nama lembar...
+Hide &Sheet = Sembunyikan le&mbar
+Unhide Shee&t... = Tamp&ilkan lembar...
+Con&ditional Formatting... = Format bers&yarat...
+St&yle... = &Gaya...
+
+# Alat
+&Spelling... = &Ejaan...
+&Protect Sheet... = &Proteksi lembar...
+&Unprotect Sheet... = &Buka proteksi...
+&Goal Seek... = &Cari sasaran...
+Select P&recedents = Pilih sel a&sal rumus
+Select &Dependents = Pilih sel pemaka&i
+&Automatic Calculation = Hitung &otomatis
+&Calculate Now = &Hitung sekarang
+
+# Data
+&Sort... = &Urutkan...
+Auto&Filter = &Filter otomatis
+Show &All = Tampilkan &semua
+Su&btotals... = Su&btotal...
+Va&lidation... = &Validasi...
+T&ext to Columns... = &Teks ke kolom...
+&Remove Duplicates = &Hapus duplikat
+&PivotTable... = Tabel &pivot...
+&Group = &Kelompokkan
+&Ungroup = L&epas kelompok
+&Hide Detail = Se&mbunyikan rincian
+Sho&w Detail = Tampilkan &rincian
+Refresh Data = Segarkan data
+
+# Bantuan
+&Keyboard Shortcuts... = @help.shortcuts P
+&About Ruztpi GridCraft... = &Tentang Ruztpi GridCraft...
+
+# Menu tombol kanan
+&Insert... = S&isipkan sel...
+&Delete... = &Hapus sel...
+Clear Co&ntents = Hapus isi s&el
+Delete Comm&ent = H&apus komentar
+&Format Cells... = &Format sel...
+Pick From &List... = Pilih &dari daftar...
+&Hyperlink... = Ta&utan...
+&Delete = &Hapus
+&Rename... = &Ubah nama...
+&Move or Copy... = &Pindah atau salin...
+&Hide Sheet = Sem&bunyikan lembar
+&Unhide Sheet... = &Tampilkan lembar...
+Chart &Type... = &Jenis bagan...
+Chart &Options... = &Opsi bagan...
+&Source Data... = &Data sumber...
+&Size... = &Ukuran...
+Edit Te&xt... = Sunting &teks...
+
+# Keterangan tombol bilah alat
+New (Ctrl+N) = Baru (Ctrl+N)
+Open (Ctrl+O) = Buka (Ctrl+O)
+Save (Ctrl+S) = Simpan (Ctrl+S)
+Print (Ctrl+P) = Cetak (Ctrl+P)
+Check spelling (F7) = Periksa ejaan (F7)
+Cut (Ctrl+X) = Potong (Ctrl+X)
+Copy (Ctrl+C) = Salin (Ctrl+C)
+Paste (Ctrl+V) = Tempel (Ctrl+V)
+Copy formatting to the next cells you select = Salin format ke sel yang dipilih berikutnya
+Undo (Ctrl+Z) = Urungkan (Ctrl+Z)
+Redo (Ctrl+Y) = Ulangi (Ctrl+Y)
+Hyperlink (Ctrl+K) = Tautan (Ctrl+K)
+AutoSum (Alt+=) = Jumlah otomatis (Alt+=)
+Insert function (Shift+F3) = Sisipkan fungsi (Shift+F3)
+Sort ascending = Urutkan naik
+Sort descending = Urutkan turun
+Insert chart (F11) = Sisipkan bagan (F11)
+Insert picture = Sisipkan gambar
+Find (Ctrl+F) = Cari (Ctrl+F)
+Zoom = Zoom
+Font = Font
+Font size = Ukuran font
+Bold (Ctrl+B) = Tebal (Ctrl+B)
+Italic (Ctrl+I) = Miring (Ctrl+I)
+Underline (Ctrl+U) = Garis bawah (Ctrl+U)
+Align left (Ctrl+L) = Rata kiri (Ctrl+L)
+Center (Ctrl+E) = Rata tengah (Ctrl+E)
+Align right = Rata kanan
+Merge and center = Gabungkan dan ke tengah
+Currency style = Gaya mata uang
+Percent style (Ctrl+Shift+%) = Gaya persen (Ctrl+Shift+%)
+Comma style = Gaya ribuan
+Increase decimals = Tambah desimal
+Decrease decimals = Kurangi desimal
+Decrease indent = Kurangi inden
+Increase indent = Tambah inden
+Borders = Bingkai
+Fill color = Warna isian
+Font color = Warna font
+
+# Tombol
+OK = @button.ok
+Cancel = @button.cancel
+Close = @button.close
+Save = @button.save
+Don't Save = Jangan simpan
+Replace = @button.replace
+Replace All = Ganti semua
+Find Next = Berikutnya
+Clear All = Hapus semua
+Clear Rules = Hapus aturan
+Insert = Sisipkan
+Add = Tambah
+Delete = @edit.delete
+Remove = Lepas
+Print = @file.print
+Change = Ubah
+Change All = Ubah semua
+
+# Cari, ganti, pergi ke, zoom
+Find = @edit.find
+Find what = Cari teks
+Replace with = Ganti dengan
+Within = Di dalam
+Sheet = Lembar
+Workbook = Buku kerja
+Match case = Cocokkan huruf besar
+Entire cells only = Seluruh isi sel
+Go To = @go.to
+Reference = Referensi
+Percent = Persen
+
+# Format sel
+Format Cells = Format sel
+Number = Angka
+Alignment = Perataan
+Border = Bingkai
+Patterns = Isian
+Protection = Proteksi
+Category = Kategori
+General = Umum
+Currency = Mata uang
+Accounting = Akuntansi
+Date = Tanggal
+Time = Waktu
+Percentage = Persentase
+Fraction = Pecahan
+Scientific = Ilmiah
+Text = Teks
+Custom = Khusus
+Decimal places = Angka desimal
+Use 1000 separator = Pakai pemisah ribuan
+Date type = Bentuk tanggal
+Custom code = Kode khusus
+Horizontal = Mendatar
+Vertical = Tegak
+Left = Kiri
+Center = Tengah
+Right = Kanan
+Top = Atas
+Bottom = Bawah
+Fill = Isi penuh
+Justify = Kiri-kanan
+Center Across Selection = Tengah lintas pilihan
+Indent = Inden
+Degrees = Derajat
+Wrap text = Lipat teks
+Shrink to fit = Kecilkan agar muat
+Merge cells = Gabungkan sel
+Size = @label.size
+Color = Warna
+Bold = Tebal
+Italic = Miring
+Underline = Garis bawah
+Strikethrough = Coret
+Line style = Jenis garis
+Cell color = Warna sel
+Locked = Terkunci
+Hidden = Tersembunyi
+These work once the sheet is protected. = Berlaku setelah lembar diproteksi.
+Automatic = Otomatis
+No Fill = Tanpa isian
+Black = Hitam
+White = Putih
+Red = Merah
+Bright Green = Hijau terang
+Blue = Biru
+Yellow = Kuning
+Pink = Merah muda
+Turquoise = Biru toska
+Dark Red = Merah tua
+Green = Hijau
+Dark Blue = Biru tua
+Dark Yellow = Kuning tua
+Violet = Ungu
+Teal = Hijau toska
+Orange = Jingga
+Brown = Cokelat
+Light Gray = Abu-abu muda
+Gray = Abu-abu
+Pale Red = Merah pucat
+Pale Orange = Jingga pucat
+Pale Yellow = Kuning pucat
+Pale Green = Hijau pucat
+Pale Blue = Biru pucat
+Pale Violet = Ungu pucat
+None = Tidak ada
+All = Semua
+Outline = Garis luar
+Thick Outline = Garis luar tebal
+Inside = Bagian dalam
+Double Bottom = Bawah ganda
+Top and Bottom = Atas dan bawah
+Top and Double Bottom = Atas dan bawah ganda
+Thin = Tipis
+Medium = Sedang
+Thick = Tebal sekali
+Dashed = Putus-putus
+Dotted = Titik-titik
+Double = Ganda
+Hair = Sangat tipis
+
+# Tempel khusus, deret, sisipkan dan hapus sel
+Paste Special = Tempel khusus
+Paste = Tempel
+Formulas = Rumus
+Values = Nilai
+Formats = Format
+Comments = Komentar
+Validation = Validasi
+All Except Borders = Semua kecuali bingkai
+Column Widths = Lebar kolom
+Operation = Operasi
+Subtract = Kurangi
+Multiply = Kalikan
+Divide = Bagi
+Skip blanks = Lewati sel kosong
+Transpose = Tukar baris dan kolom
+Series = Deret
+Series in = Deret di
+Columns = Kolom
+Rows = Baris
+Type = Jenis
+Linear = Linear
+Growth = Pertumbuhan
+AutoFill = Isi otomatis
+Date unit = Satuan tanggal
+Day = Hari
+Weekday = Hari kerja
+Month = Bulan
+Year = Tahun
+Step value = Nilai langkah
+Stop value = Nilai akhir
+Cells = Sel
+Shift cells right = Geser sel ke kanan
+Shift cells down = Geser sel ke bawah
+Shift cells left = Geser sel ke kiri
+Shift cells up = Geser sel ke atas
+Entire row = Seluruh baris
+Entire column = Seluruh kolom
+
+# Komentar, tautan, simbol, gaya, nama
+Comment = Komentar
+Hyperlink = Tautan
+Address = @label.address
+A web address, a file, or a place such as Sheet2!A1 = Alamat web, berkas, atau tempat seperti Sheet2!A1
+Symbol = Simbol
+Style = Gaya
+Style name = Nama gaya
+Normal = Normal
+Good = Baik
+Bad = Buruk
+Neutral = Netral
+Title = Judul
+Heading 1 = Judul 1
+Heading 2 = Judul 2
+Heading 3 = Judul 3
+Heading 4 = Judul 4
+Total = Total
+Input = Masukan
+Define Name = Beri nama
+Name = @label.name
+Refers to = Merujuk ke
+
+# Format bersyarat dan validasi
+Conditional Formatting = Format bersyarat
+Condition = Syarat
+Cell Value Is = Nilai sel
+Formula Is = Rumus
+Contains Text = Berisi teks
+Duplicate Values = Nilai ganda
+Top 10 = 10 teratas
+Above Average = Di atas rata-rata
+Data Bars = Batang data
+Comparison = Pembanding
+between = antara
+not between = tidak antara
+equal to = sama dengan
+not equal to = tidak sama dengan
+greater than = lebih dari
+less than = kurang dari
+greater than or equal to = lebih dari atau sama dengan
+less than or equal to = kurang dari atau sama dengan
+Value = Nilai
+And = Dan
+Or = Atau
+Format = Format
+Light Red with Dark Red Text = Merah muda, teks merah tua
+Yellow Fill = Isian kuning
+Green Fill = Isian hijau
+Red Text = Teks merah
+Red Border = Bingkai merah
+Clear Rules removes the conditions of the selected cells. = Hapus aturan membuang syarat pada sel yang dipilih.
+Data Validation = Validasi data
+Allow = Izinkan
+Any Value = Nilai apa pun
+Whole Number = Bilangan bulat
+Decimal = Desimal
+List = Daftar
+Text Length = Panjang teks
+Data = Data
+Source or minimum = Sumber/minimum
+Maximum = Maksimum
+Error message = Pesan salah
+A list is a range such as =$A$1:$A$5, or items between commas. = Daftar berupa rentang seperti =$A$1:$A$5, atau butir yang dipisah koma.
+Enter a value = Isi nilainya
+
+# Data
+Sort = Urutkan
+Sort by = Urutkan menurut
+Then by = Lalu menurut
+Ascending = Naik
+Descending = Turun
+The first row is a header = Baris pertama adalah judul
+Subtotal = Subtotal
+At each change in = Tiap perubahan di
+Use function = Pakai fungsi
+Add subtotal to = Subtotal untuk
+Sum = Jumlah
+Count = Cacah
+Count Numbers = Cacah angka
+Average = Rata-rata
+Max = Maks
+Min = Min
+PivotTable = Tabel pivot
+Data: {0} = Data: {0}
+Row field = Bidang baris
+Column field = Bidang kolom
+Data field = Bidang data
+Summarize by = Ringkas dengan
+Choose a column = Pilih sebuah kolom
+Text to Columns = Teks ke kolom
+Tab = Tab
+Semicolon = Titik koma
+Comma = Koma
+Space = Spasi
+Other = Lainnya
+Treat runs of delimiters as one = Gabungkan pemisah berurutan
+Goal Seek = Cari sasaran
+Set cell = Sel hasil
+To value = Menjadi nilai
+By changing cell = Mengubah sel
+(All) = (Semua)
+(Top 10...) = (10 teratas...)
+(Custom...) = (Atur sendiri...)
+(Blanks) = (Kosong)
+(NonBlanks) = (Tidak kosong)
+Top 10 AutoFilter = Filter 10 teratas
+Show = Tampilkan
+Items = Jumlah butir
+Custom AutoFilter = Filter khusus
+Show rows = Tampilkan baris
+? stands for one character and * for any. = ? mewakili satu karakter dan * berapa pun.
+
+# Bagan dan objek
+Chart = Bagan
+Chart type = Jenis bagan
+Sub-type = Subjenis
+Data range = Rentang data
+Chart title = Judul bagan
+Legend = Legenda
+Show values = Tampilkan nilai
+Column = Kolom
+Bar = Batang
+Line = Garis
+Pie = Lingkaran
+XY (Scatter) = XY (Sebar)
+Area = Area
+Doughnut = Donat
+Radar = Radar
+Clustered = Berkelompok
+Stacked = Bertumpuk
+100% Stacked = Bertumpuk 100%
+With Markers = Dengan penanda
+Chart Type = Jenis bagan
+Chart Options = Opsi bagan
+Gridlines = Garis kisi
+Source Data = Data sumber
+Shape = Bentuk
+Rectangle = Persegi panjang
+Rounded Rectangle = Persegi sudut bulat
+Ellipse = Elips
+Triangle = Segitiga
+Arrow = Panah
+Text Box = Kotak teks
+Width = Lebar
+Height = Tinggi
+Edit Text = Sunting teks
+
+# Lembar
+Row Height = Tinggi baris
+Row height = Tinggi baris
+Column Width = Lebar kolom
+Column width = Lebar kolom
+Rename Sheet = Ubah nama lembar
+Sheet name = Nama lembar
+Move or Copy = Pindah atau salin
+Before sheet: = Sebelum lembar:
+(move to end) = (pindah ke akhir)
+Create a copy = Buat salinan
+Unhide Sheet = Tampilkan lembar
+Delete Sheet = Hapus lembar
+Delete {0} and everything on it? = Hapus {0} beserta semua isinya?
+Protect Sheet = Proteksi lembar
+Unprotect Sheet = Buka proteksi lembar
+Locked cells can no longer be changed. = Sel yang terkunci tidak bisa diubah lagi.
+Password (optional) = Sandi (opsional)
+Password = Sandi
+
+# Pengaturan halaman dan cetak
+Page Setup = Pengaturan halaman
+Page = Halaman
+Margins = Margin
+Header/Footer = Header/Footer
+Orientation = Orientasi
+Portrait = Tegak
+Landscape = Mendatar
+Paper size = Ukuran kertas
+Scale (%) = Skala (%)
+Fit to pages wide = Lebar (halaman)
+Fit to pages tall = Tinggi (halaman)
+0 pages keeps the scale above. = 0 halaman berarti memakai skala di atas.
+Left (cm) = Kiri (cm)
+Right (cm) = Kanan (cm)
+Top (cm) = Atas (cm)
+Bottom (cm) = Bawah (cm)
+Header = Header
+Footer = Footer
+&L left  &C center  &R right  &P page  &N pages  &D date  &F file = &L kiri  &C tengah  &R kanan  &P halaman  &N jumlah  &D tanggal  &F berkas
+Print area = Area cetak
+Rows to repeat = Baris berulang
+Columns to repeat = Kolom berulang
+Row and column headings = Judul baris dan kolom
+Active Sheet = Lembar aktif
+Entire Workbook = Seluruh buku kerja
+Copies = Salinan
+
+# Properti
+Properties = @file.properties
+Subject = Subjek
+Author = Penulis
+Company = Perusahaan
+Keywords = Kata kunci
+
+# Fungsi
+Insert Function = Sisipkan fungsi
+Financial = Keuangan
+Date & Time = Tanggal & waktu
+Math & Trig = Matematika & trigonometri
+Statistical = Statistik
+Lookup & Reference = Pencarian & referensi
+Database = Basis data
+Logical = Logika
+Information = Informasi
+
+# Pintasan dan tentang
+Keyboard Shortcuts = @help.shortcuts
+F2  edit the cell      Ctrl+1  format cells      F4  $ in a reference = F2  sunting sel      Ctrl+1  format sel      F4  $ pada referensi
+Enter, Tab  next cell      Esc  cancel      Alt+Enter  new line = Enter, Tab  sel berikutnya      Esc  batal      Alt+Enter  baris baru
+Ctrl+arrow  end of the data      Shift  extend the selection = Ctrl+panah  ujung data      Shift  perluas pilihan
+Ctrl+Page Up, Ctrl+Page Down  other sheets      F5  go to = Ctrl+Page Up, Ctrl+Page Down  lembar lain      F5  pergi ke
+Alt+=  sum      Shift+F3  insert function      F11  chart = Alt+=  jumlah      Shift+F3  sisipkan fungsi      F11  bagan
+Alt+letter or F10  menus      F6  toolbar      Shift+F10  context menu = Alt+huruf atau F10  menu      F6  bilah alat      Shift+F10  menu sel
+Alt+Down  list of a filter, a validation or the column = Alt+Bawah  daftar pilihan dari validasi atau kolom
+Tab  next field in a dialog      Ctrl+Tab  next tab = Tab  isian berikutnya      Ctrl+Tab  tab berikutnya
+About Ruztpi GridCraft = Tentang Ruztpi GridCraft
+The GridCraft engine in a light window for the Raspberry Pi. = Mesin GridCraft dalam jendela ringan untuk Raspberry Pi.
+MIT or Apache-2.0 = MIT atau Apache-2.0
+
+# Ejaan
+Spelling = Ejaan
+Not in the dictionary = Tidak ada di kamus
+Change to = Ubah menjadi
+Spelling check complete = Pemeriksaan ejaan selesai
+
+# Dialog berkas
+Export PDF = Ekspor PDF
+Insert Picture = Sisipkan gambar
+
+# Bilah status
+Ready = Siap
+Enter = Masukkan
+Edit = Sunting
+Point = Tunjuk
+
+# Pesan
+{0} saved = {0} disimpan
+{0} saved. This file type keeps one sheet's text, not its formats. = {0} disimpan. Jenis berkas ini hanya menyimpan teks satu lembar, tanpa format.
+Save the changes to {0}? = @dialog.save_changes
+{0}: enter a number = {0}: isi dengan angka
+Enter {0} to {1} = Isi {0} sampai {1}
+Type the text to find = Ketik teks yang dicari
+The text was not found = Teks tidak ditemukan
+{0} found = {0} ditemukan
+{0} replaced = {0} diganti
+The clipboard has no text = Papan klip tidak berisi teks
+The column has nothing to pick from = Kolom ini belum punya isi untuk dipilih
+This needs the desktop version of GridCraft = Perintah ini memerlukan GridCraft versi desktop
+That file name is not valid text = Nama berkas itu tidak terbaca sebagai teks
+Opened read-only. Save it under another name. = Dibuka hanya untuk dibaca. Simpan dengan nama lain.
+No fonts found. Install font-liberation or font-dejavu. = Font tidak ditemukan. Pasang font-liberation atau font-dejavu.
+No lp program. Install cups-client, or use Export PDF = Program lp tidak ada. Pasang cups-client, atau pakai Ekspor PDF
+Printing failed = Pencetakan gagal
+Sent to the printer = Dikirim ke printer
+There's already data here. Do you want to replace it? = Sudah ada data di sini. Ganti dengan yang baru?
+Nothing to paste. = Tidak ada yang bisa ditempel.
+Reference isn't valid. = Referensi tidak sah.
+The cell or chart you're trying to change is on a protected sheet. = Sel atau bagan itu ada di lembar yang diproteksi.
+Cumulative % = % kumulatif

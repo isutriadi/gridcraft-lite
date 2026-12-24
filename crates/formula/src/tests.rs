@@ -504,6 +504,13 @@ fn longest_flat_chains_clone_compare_walk_and_adjust_without_deep_recursion() ->
 }
 
 #[test]
+fn decimal_comma_entry_keeps_english_names() {
+    let expr = crate::parse_input("ROUND(A1*1,5;2)", FormulaLocale::DecimalComma, |_| false).expect("parses");
+    assert_eq!(print(&expr), "ROUND(A1*1.5,2)");
+    assert_eq!(crate::print_input(&expr, FormulaLocale::DecimalComma, |_| false).expect("prints"), "ROUND(A1*1,5;2)");
+}
+
+#[test]
 fn spanish_input_counts_left_operand_of_a_chain_at_the_same_depth() -> Result<(), Box<dyn std::error::Error>> {
     // The leftmost operand of a flat chain is not nested, so `(((…1)))+1` is accepted whenever
     // `(((…1)))` is, in both the pre-check and `normalize`.

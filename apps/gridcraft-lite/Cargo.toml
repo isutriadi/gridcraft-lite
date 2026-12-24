@@ -1,0 +1,79 @@
+[package]
+name = "gridcraft-lite"
+version = "0.2.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+publish = false
+description = "GridCraft for the Raspberry Pi 1: the desktop engine in a classic X11 window drawn by the CPU"
+
+# Separate from the GridCraft workspace (see the root Cargo.toml `exclude`).
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+cognitive_complexity = "deny"
+too_many_arguments = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"
+
+[dependencies]
+ab_glyph_rasterizer = "0.1.10"
+gridcraft-chart = { path = "../../crates/chart" }
+gridcraft-core = { path = "../../crates/core" }
+gridcraft-engine = { path = "../../crates/engine" }
+gridcraft-formula = { path = "../../crates/formula" }
+gridcraft-model = { path = "../../crates/model" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# The Open and Save dialog and the words every Ruztpi application shows.
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.5.1" }
+ruztpi-text = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.5.1" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+skrifa = "0.47"
+x11rb = "0.13.2"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+# The engine is large and most of it runs rarely, so it is built small: fewer pages to read from the
+# SD card and to keep in memory. What runs for every repaint and every recalculation is built fast.
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 16
+debug = 0
+
+[profile.release.package.gridcraft-lite]
+opt-level = 3
+
+[profile.release.package.gridcraft-calc]
+opt-level = 3
+
+[profile.release.package.gridcraft-model]
+opt-level = 3
+
+[profile.release.package.gridcraft-core]
+opt-level = 3
+
+[profile.release.package.gridcraft-numfmt]
+opt-level = 3
+
+[profile.release.package.ab_glyph_rasterizer]
+opt-level = 3
+
+[profile.release.package.skrifa]
+opt-level = 3
+
+[profile.release.package.gridcraft-chart]
+opt-level = 3
+
+[profile.release.package.miniz_oxide]
+opt-level = 3

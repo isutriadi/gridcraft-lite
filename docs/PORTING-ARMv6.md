@@ -56,3 +56,33 @@ Diperiksa: `cargo check` dan `cargo clippy -D warnings` lolos untuk kedua fitur 
 GUI hasil build `glow` dibuka di PC dengan software GL (Mesa llvmpipe) dan memuat tabel 1.000 baris berformula.
 Puncak RAM di PC x86_64 dengan software GL: sekitar 170 MB (100 baris) sampai 200 MB (10.000 baris).
 Itu bukan angka Pi 1: penggambar software ikut memakan RAM dan pointer 64-bit lebih besar. Belum diuji di ARMv6.
+
+## Hasil: Ruztpi GridCraft, jendela klasik tanpa OpenGL
+
+24 Desember 2026, versi 0.2.0. `apps/gridcraft-lite` memakai mesin GridCraft desktop (rumus, bagan, pivot, XLSX)
+dengan jendela sendiri bergaya paket kantor akhir 1990-an. Program menggambar dengan CPU langsung ke X11,
+hanya mengirim bagian layar yang berubah, dan tidak bekerja saat tidak ada kejadian.
+
+```sh
+bash ports/armv6/gui.sh               # build, pemeriksaan ARMv6, tes, dan uji jendela
+bash ports/armv6/gui.sh --build-only  # tanpa tes
+```
+
+Hasilnya satu berkas musl statis (18 MB). Penautnya `rust-lld`: `libgcc` dari paket silang Debian/Ubuntu
+dibuat untuk ARMv7, jadi tidak boleh ikut tertaut.
+
+| Diukur | Hasil |
+|---|---|
+| Cara | `qemu-arm-static -cpu arm1176`, Xvfb 800x600 16-bit tanpa OpenGL. **Belum diuji di Pi 1 asli.** |
+| VmHWM, tabel kecil, simpan dan buka lagi | 38 MB, termasuk memori QEMU |
+| VmHWM, CSV 10.000 baris x 5 kolom, lalu disimpan ke XLSX | 47 MB, termasuk memori QEMU |
+
+Angka dan tanggal mengikuti `LANG` (bawaan Indonesia): ketik `750,5`, `Rp 1.250.000`, `25/12/2026`, dan
+`=ROUND(1,256;2)`. Teks seperti `1.5` tetap teks karena bukan angka Indonesia. Berkas tetap ditulis dalam bentuk baku.
+
+Batas yang diketahui:
+
+- `TEXT()` dan penggabungan `&` menulis angka cara Inggris. Nama fungsi dan penjelasannya juga berbahasa Inggris.
+- CSV disimpan dengan titik desimal. CSV Indonesia dengan `;` terbaca per kolom, tetapi angka berkoma desimalnya tetap teks.
+- Gambar selalu di bawah bentuk, dan bentuk di bawah bagan, seperti di versi desktop.
+- Berkas `.xls` lama bisa dibuka tetapi tidak bisa disimpan sebagai `.xls`.

@@ -6,6 +6,7 @@ use super::{
     Chart, ChartData, ChartKind, Ctx, DOWN, HAlign, LABEL_SIZE, MAX_SERIES, MAX_TRENDLINES, Prim, Rgba, TEXT, Theme, UP, VAlign, auto_name,
     points_per_series, series_color,
 };
+use gridcraft_core::region::{Region, default_region};
 use gridcraft_model::LegendPos;
 
 /// How a legend entry's swatch is drawn.
@@ -40,17 +41,20 @@ pub(super) fn pareto_line_color(data: &ChartData) -> Rgba {
     data.palette.get(1).copied().or_else(|| data.series.first().map(|_| series_color(&Theme::default(), 1))).unwrap_or(TEXT)
 }
 
-/// Interface strings a chart legend can need. The UI passes translated text; the default is
+/// What a chart takes from its surroundings: how numbers are written, and the interface strings
+/// its legend can need. The UI passes translated text; the default is
 /// English for callers without an interface language (PDF export, tests).
 #[derive(Clone, Copy, Debug)]
 pub struct ChartLabels<'a> {
     /// Legend name of a Pareto chart's cumulative line.
     pub cumulative: &'a str,
+    /// The workbook's region, whose separators and names the labels use.
+    pub region: &'static Region,
 }
 
 impl Default for ChartLabels<'_> {
     fn default() -> Self {
-        Self { cumulative: "Cumulative %" }
+        Self { cumulative: "Cumulative %", region: default_region() }
     }
 }
 
