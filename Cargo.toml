@@ -2,6 +2,8 @@
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
 default-members = ["crates/*", "apps/gridcraft", "apps/gridcraft-cli", "xtask"]
+# The Raspberry Pi window has its own workspace, so its X11 and Ruztpi crates stay out of this lock file.
+exclude = ["apps/gridcraft-lite"]
 
 [workspace.package]
 version = "0.20.0"

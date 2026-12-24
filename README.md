@@ -113,6 +113,7 @@ cargo run --release -p gridcraft                              # desktop app
 cargo run --release -p gridcraft -- --sample sales            # open a sample (sales, budget, grades)
 cargo run --release -p gridcraft -- book.xlsx                 # open a workbook
 cargo run --release -p gridcraft -- --sample sales --control 7979   # + JSON control channel
+cargo run --release --manifest-path apps/gridcraft-lite/Cargo.toml   # small X11 window for the Raspberry Pi 1
 cargo xtask ci                                                 # fmt, clippy, tests, assets, layering, wasm
 ```
 
