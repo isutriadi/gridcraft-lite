@@ -28,9 +28,9 @@ gridcraft-engine = { path = "../../crates/engine" }
 gridcraft-formula = { path = "../../crates/formula" }
 gridcraft-model = { path = "../../crates/model" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-# The Open and Save dialog and the words every Ruztpi application shows.
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.5.1" }
-ruztpi-text = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.5.1" }
+# The Open and Save dialog, the colour palette and the words every Ruztpi application shows.
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.6.0" }
+ruztpi-text = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.6.0" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 skrifa = "0.47"
 x11rb = "0.13.2"
