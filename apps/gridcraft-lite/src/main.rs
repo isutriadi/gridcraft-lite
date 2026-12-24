@@ -3,6 +3,7 @@
 //! Everything is painted by the CPU into one window-sized canvas. A key repaints only the
 //! rectangles it changed, and nothing runs between events.
 mod app;
+mod appicon;
 mod canvas;
 mod cells;
 mod chrome;

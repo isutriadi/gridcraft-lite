@@ -11,6 +11,10 @@ trap 'kill "$pid" 2>/dev/null || true; rm -rf "$dir"' EXIT
 win=$(timeout 60 xdotool search --sync --onlyvisible --name 'Ruztpi GridCraft' | head -n1)
 xdotool windowfocus --sync "$win"
 
+# The task bar finds the menu entry by the class and shows the icon of the window.
+xprop -id "$win" WM_CLASS | grep -F '"ruztpi-gridcraft"'
+[[ $(xprop -id "$win" -notype 32c _NET_WM_ICON | wc -c) -gt 1000 ]]
+
 saved() { # file
   for _ in {1..200}; do
     if [[ -s $1 ]]; then return; fi
