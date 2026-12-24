@@ -6,7 +6,7 @@
 # The CLI is built with a cross compiler and checked three ways before anything is published: no
 # ARMv7-only instruction in the binary, ARMv6 in its ELF attributes, and a run under an emulated
 # ARM1176 (the Pi 1 core). Ruztpi GridCraft, the classic X11 window program, is built and tested by
-# ports/armv6/gui.sh in a job of its own, and is published with the CLI. A release must have its
+# ports/armv6/gui.sh, and is published with the CLI. A release must have its
 # version. The desktop GUI build (OpenGL ES 2 renderer, `glow`) runs in an Alpine armhf
 # container under QEMU, which is slow (hours); it is off by default, and its binary is added to the
 # release afterwards only if it succeeds, so it never blocks the release of the CLI.
@@ -33,9 +33,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  lite:
+  cli:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -49,48 +49,22 @@ jobs:
           own=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/gridcraft-lite/Cargo.toml | head -1)
           [ "$VERSION" = "v$own" ] || { echo "apps/gridcraft-lite is version $own, not $VERSION" >&2; exit 1; }
 
-      - name: Install the target and the test tools
+      - name: Install the cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends binutils-arm-linux-gnueabihf qemu-user-static \
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross binutils-arm-linux-gnueabihf qemu-user-static \
             xvfb xauth xdotool x11-utils imagemagick fonts-liberation fonts-dejavu-core
           rustup toolchain install stable --profile minimal --target arm-unknown-linux-musleabihf
           rustup default stable
 
       - name: Build and test Ruztpi GridCraft for ARMv6
-        env:
-          X11_PREVIEW: ${{ github.workspace }}/window.png
         run: bash ports/armv6/gui.sh
 
-      - name: Package
+      - name: Package Ruztpi GridCraft
         run: |
           mkdir -p dist
           cp target/arm-unknown-linux-musleabihf/release/gridcraft-lite dist/ruztpi-gridcraft-armv6-musl
           (cd dist && sha256sum ruztpi-gridcraft-armv6-musl > SHA256SUMS-ruztpi-gridcraft && ls -l)
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ruztpi-gridcraft
-          if-no-files-found: error
-          path: |
-            dist
-            window.png
-
-  cli:
-    needs: lite
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install the cross toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross binutils-arm-linux-gnueabihf qemu-user-static
-          rustup toolchain install stable --profile minimal --target arm-unknown-linux-musleabihf
-          rustup default stable
 
       - name: Build gridcraft-cli for ARMv6
         env:
@@ -127,11 +101,6 @@ jobs:
           cp target/arm-unknown-linux-musleabihf/release/gridcraft-cli dist/gridcraft-cli-armv6-musl
           (cd dist && sha256sum gridcraft-cli-armv6-musl > SHA256SUMS-cli && ls -l)
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: ruztpi-gridcraft
-          path: lite
-
       - name: Create the tag and the release
         if: ${{ inputs.version != '' }}
         env:
@@ -153,7 +122,7 @@ jobs:
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "GridCraft Lite $VERSION (ARMv6)" --notes-file notes.md --prerelease \
             dist/gridcraft-cli-armv6-musl dist/SHA256SUMS-cli \
-            lite/dist/ruztpi-gridcraft-armv6-musl lite/dist/SHA256SUMS-ruztpi-gridcraft
+            dist/ruztpi-gridcraft-armv6-musl dist/SHA256SUMS-ruztpi-gridcraft
 
   gui:
     if: ${{ inputs.gui }}
