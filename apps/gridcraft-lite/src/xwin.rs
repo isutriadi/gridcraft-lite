@@ -9,6 +9,7 @@ use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
 use crate::Result;
+use crate::appicon::net_wm_icon;
 use crate::canvas::{Canvas, R};
 
 /// Longest text taken from another program, in bytes.
@@ -79,7 +80,9 @@ impl Window {
             slot: atom(b"GRIDCRAFT_PASTE")?,
             title: atom(b"_NET_WM_NAME")?,
         };
-        conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"gridcraft-lite\0GridCraftLite\0")?;
+        conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"ruztpi-gridcraft\0Ruztpi-gridcraft\0")?;
+        // The task bar and the window list show this; the menu has the package's icon files.
+        conn.change_property32(PropMode::REPLACE, win, atom(b"_NET_WM_ICON")?, AtomEnum::CARDINAL, &net_wm_icon())?;
         conn.change_property32(PropMode::REPLACE, win, atoms.protocols, AtomEnum::ATOM, &[atoms.delete])?;
         conn.create_gc(gc, win, &CreateGCAux::new().graphics_exposures(0))?.check()?;
         let keys = conn.get_keyboard_mapping(first_key, count)?.reply()?;

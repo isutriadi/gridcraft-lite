@@ -5,7 +5,9 @@
 #
 # The CLI is built with a cross compiler and checked three ways before anything is published: no
 # ARMv7-only instruction in the binary, ARMv6 in its ELF attributes, and a run under an emulated
-# ARM1176 (the Pi 1 core). The GUI build (OpenGL ES 2 renderer, `glow`) runs in an Alpine armhf
+# ARM1176 (the Pi 1 core). Ruztpi GridCraft, the classic X11 window program, is built and tested by
+# ports/armv6/gui.sh, and is published with the CLI. A release must have its
+# version. The desktop GUI build (OpenGL ES 2 renderer, `glow`) runs in an Alpine armhf
 # container under QEMU, which is slow (hours); it is off by default, and its binary is added to the
 # release afterwards only if it succeeds, so it never blocks the release of the CLI.
 name: ARMv6
@@ -18,7 +20,7 @@ on:
         required: false
         type: string
       gui:
-        description: 'Also build the GUI in an emulated Alpine armhf container (slow, experimental)'
+        description: 'Also build the desktop GUI in an emulated Alpine armhf container (slow, experimental)'
         required: false
         type: boolean
         default: false
@@ -33,18 +35,36 @@ concurrency:
 jobs:
   cli:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
+      - name: Check that the release has the program's version
+        if: ${{ inputs.version != '' }}
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          own=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/gridcraft-lite/Cargo.toml | head -1)
+          [ "$VERSION" = "v$own" ] || { echo "apps/gridcraft-lite is version $own, not $VERSION" >&2; exit 1; }
+
       - name: Install the cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross binutils-arm-linux-gnueabihf qemu-user-static
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross binutils-arm-linux-gnueabihf qemu-user-static \
+            xvfb xauth xdotool x11-utils imagemagick fonts-liberation fonts-dejavu-core
           rustup toolchain install stable --profile minimal --target arm-unknown-linux-musleabihf
           rustup default stable
+
+      - name: Build and test Ruztpi GridCraft for ARMv6
+        run: bash ports/armv6/gui.sh
+
+      - name: Package Ruztpi GridCraft
+        run: |
+          mkdir -p dist
+          cp target/arm-unknown-linux-musleabihf/release/gridcraft-lite dist/ruztpi-gridcraft-armv6-musl
+          (cd dist && sha256sum ruztpi-gridcraft-armv6-musl > SHA256SUMS-ruztpi-gridcraft && ls -l)
 
       - name: Build gridcraft-cli for ARMv6
         env:
@@ -95,12 +115,14 @@ jobs:
           cat > notes.md <<EOT
           Binaries for ARMv6 (Raspberry Pi 1/Zero), built from ${GITHUB_SHA}.
 
+          - ruztpi-gridcraft-armv6-musl: Ruztpi GridCraft, the spreadsheet in a classic X11 window without OpenGL. Static, runs on any ARMv6 Linux with X11 and the Liberation or DejaVu fonts. Tested on an emulated ARM1176. Not yet tested on real hardware.
           - gridcraft-cli-armv6-musl: static, runs on any ARMv6 Linux. Checked for ARMv7-only instructions and run on an emulated ARM1176. Not yet tested on real hardware.
           - gridcraft-armv6-musl-glow, when present: the desktop app with the OpenGL renderer (added by the GUI build; needs Alpine/musl, X11 and OpenGL ES 2 or software Mesa).
           EOT
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "GridCraft Lite $VERSION (ARMv6)" --notes-file notes.md --prerelease \
-            dist/gridcraft-cli-armv6-musl dist/SHA256SUMS-cli
+            dist/gridcraft-cli-armv6-musl dist/SHA256SUMS-cli \
+            dist/ruztpi-gridcraft-armv6-musl dist/SHA256SUMS-ruztpi-gridcraft
 
   gui:
     if: ${{ inputs.gui }}
