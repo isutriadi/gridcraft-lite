@@ -627,9 +627,37 @@ static ZH_TW: Region = Region {
     currency_format_int: "\"NT$\"#,##0",
 };
 
-static ALL: [&Region; 20] = [
+/// Indonesian. CLDR writes the time with a dot (`12.30`); this uses the colon, which typed times
+/// need because the dot already groups digits.
+static ID_ID: Region = Region {
+    tag: "id-ID",
+    name: "Indonesia",
+    lcid: 0x0421,
+    decimal: ',',
+    group: '.',
+    grouping: Grouping::Thousands,
+    date_order: DateOrder::Dmy,
+    date_sep: '/',
+    time_sep: ':',
+    short_date: "dd/mm/yyyy",
+    long_date: "dddd, dd mmmm yyyy",
+    short_time: "hh:mm",
+    long_time: "hh:mm:ss",
+    datetime: "dd/mm/yyyy hh:mm",
+    months: ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
+    months_abbr: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+    months_genitive: None,
+    weekdays: ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"],
+    weekdays_abbr: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"],
+    am_pm: AM_PM,
+    currency: "Rp",
+    currency_format: "\"Rp\"#,##0.00",
+    currency_format_int: "\"Rp\"#,##0",
+};
+
+static ALL: [&Region; 21] = [
     &EN_US, &EN_GB, &EN_IN, &EN_CH, &ES_ES, &DE_DE, &DE_CH, &FR_FR, &FR_CH, &IT_IT, &IT_CH, &NL_NL, &PT_BR, &PT_PT, &RU_RU, &CS_CZ, &JA_JP, &KO_KR,
-    &ZH_CN, &ZH_TW,
+    &ZH_CN, &ZH_TW, &ID_ID,
 ];
 
 /// Every region, English (United States) first.
@@ -712,6 +740,8 @@ pub fn lookup(tag: &str) -> &'static Region {
         "cs" => "cs-CZ",
         "ja" => "ja-JP",
         "ko" => "ko-KR",
+        // `in` is the code for Indonesian that Java and older systems still write.
+        "id" | "in" => "id-ID",
         _ => "en-US",
     };
     find(tag).unwrap_or(&EN_US)
@@ -815,6 +845,7 @@ mod tests {
             ("en_GB.UTF-8", "en-GB"),
             ("en-IN", "en-IN"),
             ("en-CA", "en-US"),
+            ("id_ID.UTF-8", "id-ID"),
             ("zh-Hant", "zh-TW"),
             ("zh-HK", "zh-TW"),
             ("zh", "zh-CN"),

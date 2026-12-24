@@ -430,7 +430,8 @@ fn paste_text(s: &mut Session, p: &Json, text: &str) -> Result<Json> {
         for (ri, row) in rows.iter().enumerate() {
             for (ci, v) in row.iter().enumerate() {
                 let Some(c) = at.offset(ri as i64, ci as i64) else { continue };
-                let mut cell = input_to_cell(v, sheet, c, &mut cx.wb).unwrap_or_else(|_| Some(Cell::value(Value::text(v.as_str()))));
+                let mut cell = input_to_cell(&crate::regional::typed(v, &cx.wb).0, sheet, c, &mut cx.wb)
+                    .unwrap_or_else(|_| Some(Cell::value(Value::text(v.as_str()))));
                 let existing = cx.wb.sheet(sheet).and_then(|sh| sh.hyperlinks.get(&c));
                 let was_auto_pasted = existing.is_some_and(|link| link.auto_pasted);
                 let may_auto_link = existing.is_none() || was_auto_pasted;

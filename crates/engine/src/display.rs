@@ -23,9 +23,9 @@ pub fn number_format(code: &str) -> NumberFormat {
     parsed(code)
 }
 
-/// Formats a value with a format code.
+/// Formats a value with a format code, as the workbook's region writes numbers and dates.
 pub fn format(v: &Value, code: &str, wb: &Workbook) -> Formatted {
-    format_value(v, &parsed(code), wb.date_system)
+    crate::regional::format(v, code, wb)
 }
 
 /// Whether typing `t` back into a General cell would not give the text `t` again (it would parse
@@ -72,7 +72,7 @@ pub fn edit_text(wb: &Workbook, sheet: &Sheet, c: CellRef) -> String {
         return raw;
     }
     let reads_back = |s: &str| matches!(gridcraft_core::parse::parse_input(s, wb.date_system).value, Value::Number(m) if (m - n).abs() < 1e-9);
-    let shown = format(&cell.value, code, wb).text;
+    let shown = format_value(&cell.value, &parsed(code), wb.date_system).text;
     if reads_back(&shown) {
         return shown;
     }

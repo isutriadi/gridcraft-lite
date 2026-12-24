@@ -6,9 +6,12 @@
 mod calendar;
 mod decimal;
 mod parse;
+mod regional;
 mod render;
 
 use std::sync::Arc;
+
+pub use regional::{format_general_fit_in, format_value_in, number_in};
 
 use gridcraft_core::{CellError, DateSystem, Value};
 

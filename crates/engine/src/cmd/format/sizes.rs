@@ -190,8 +190,14 @@ fn arabic_em(c: char) -> Option<f32> {
 /// quick measure so a huge column doesn't lay out every value.
 pub(super) const EXACT_TEXT_WIDTHS: usize = 2_000;
 
+/// Fits columns to their contents. With a `cell`, only that cell counts and its column only grows,
+/// as when a number just entered is wider than its column.
 pub(super) fn autofit_cols(s: &mut Session, p: &Json) -> Result<Json> {
-    let (si, lines) = line_targets(s, p, false)?;
+    let only = str_param(p, "cell").and_then(CellRef::parse);
+    let (si, lines) = match only {
+        Some(c) => (s.doc()?.sheet_index(), vec![(c.col, c.col)]),
+        None => line_targets(s, p, false)?,
+    };
     let measure = s.text_width.clone();
     edit(s, |cx| {
         let Some(sh) = cx.wb.sheet(si) else { return Ok(Json::Null) };
@@ -220,7 +226,7 @@ pub(super) fn autofit_cols(s: &mut Session, p: &Json) -> Result<Json> {
                 runs = vec![(first, last)];
             }
             for (first, last) in runs {
-                let span = RangeRef::new(CellRef::new(u.start.row, first), CellRef::new(u.end.row, last));
+                let span = only.map_or(RangeRef::new(CellRef::new(u.start.row, first), CellRef::new(u.end.row, last)), |c| RangeRef::new(c, c));
                 for (cell, _) in sh.cells.iter_range(span) {
                     if !cols.contains(&cell.col) {
                         continue;
@@ -261,6 +267,9 @@ pub(super) fn autofit_cols(s: &mut Session, p: &Json) -> Result<Json> {
         let widths: Vec<(u32, f32)> = maxes.into_iter().filter(|&(_, m)| m > 0.0).map(|(c, m)| (c, m.clamp(8.0, 1785.0))).collect();
         let sh = cx.sheet_mut(si)?;
         for (c, w) in widths {
+            if only.is_some() && w <= sh.col_width(c) {
+                continue;
+            }
             let e = sh.cols.entry(c).or_default();
             e.set_size(Some(w.ceil()));
             e.hidden = false;

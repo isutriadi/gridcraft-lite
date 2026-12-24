@@ -1234,6 +1234,24 @@ mod tests {
     }
 
     #[test]
+    fn autofit_to_a_cell_only_widens_its_column() {
+        let mut s = crate::Session::new();
+        s.new_workbook();
+        s.execute("cell.set", serde_json::json!({"cell": "A1", "input": "a heading much longer than the number below"})).unwrap();
+        s.execute("cell.set", serde_json::json!({"cell": "A2", "input": "1234567890123"})).unwrap();
+        s.execute("cell.set", serde_json::json!({"cell": "B2", "input": "7"})).unwrap();
+        let width = |s: &crate::Session, c: u32| s.active().unwrap().wb.active().unwrap().col_width(c);
+        let (a, b) = (width(&s, 0), width(&s, 1));
+        for cell in ["A2", "B2"] {
+            s.execute("home.autofitColumnWidth", serde_json::json!({"cell": cell})).unwrap();
+        }
+        let fitted = width(&s, 0);
+        assert!(fitted > a && width(&s, 1) == b);
+        s.execute("home.autofitColumnWidth", serde_json::json!({"cols": "A"})).unwrap();
+        assert!(width(&s, 0) > fitted, "the whole column has the heading");
+    }
+
+    #[test]
     fn autofit_of_many_separate_columns_fits_only_the_selected_ones() {
         let mut s = crate::Session::new();
         s.new_workbook();
