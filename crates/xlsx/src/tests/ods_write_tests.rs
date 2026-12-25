@@ -249,3 +249,44 @@ fn omissions_name_what_is_left_out() {
     });
     assert_eq!(ods_omissions(&wb), ["filter criteria"]);
 }
+
+/// No value anywhere in the file makes the reader panic, or keep more than its budget.
+#[test]
+fn hostile_attributes_are_survived() {
+    let mut wb = Workbook::new();
+    wb.names_mut().push(DefinedName { name: "N".into(), scope: None, formula: "Sheet1!$A$1".into(), comment: String::new(), hidden: false });
+    let id = wb.styles.intern(styled(|s| s.num_fmt = NumFmt::new("[<5]0.0;[Red]# ?/?")));
+    let s = sheet(&mut wb, 0);
+    let mut array = formula("A1:A2*2");
+    array.array = Some(range("D1:D2"));
+    s.set_cell(at("D1"), Cell { value: Value::Number(1.0), formula: Some(Arc::new(array)), style: id, ..Cell::default() });
+    s.set_cell(at("A5"), Cell::value(Value::from(" a  b")));
+    s.comments.insert(at("B2"), note("a", "b"));
+    s.merges.push(range("F1:G2"));
+    s.cols.insert(3, LineInfo { size: Some(90.0), custom: true, hidden: true, outline: 2, ..LineInfo::default() });
+    s.rows.insert(3, LineInfo { size: Some(90.0), custom: true, outline: 1, ..LineInfo::default() });
+    s.print.title_rows = Some((0, 1));
+    s.print.header = "&CPage &P".into();
+    s.set_frozen_panes(Some((2, 1)));
+    s.autofilter = Some(AutoFilter { range: range("A1:C9"), criteria: vec![] });
+    let bytes = write_ods(&wb, FunctionInfo::default(), &|v, _| format!("{v:?}")).unwrap();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut part = |name: &str| std::io::read_to_string(zip.by_name(name).unwrap()).unwrap();
+    let parts: Vec<(&str, String)> = ["content.xml", "styles.xml", "settings.xml"].into_iter().map(|n| (n, part(n))).collect();
+    let mime = b"application/vnd.oasis.opendocument.spreadsheet";
+    let mut read = 0;
+    for (i, (name, xml)) in parts.iter().enumerate() {
+        // Every quoted value past the namespaces, one at a time.
+        let from = xml.find("office:version").unwrap();
+        let quotes: Vec<usize> = xml.match_indices('"').map(|(i, _)| i).filter(|i| *i > from).collect();
+        for q in quotes.as_chunks::<2>().0 {
+            for bad in ["", "4294967295", "-1", "1048576", "1e308in", "of:=[.", "$.$", "\u{e9}"] {
+                let mut files: Vec<(&str, &[u8])> = vec![("mimetype", mime)];
+                let changed = format!("{}{bad}{}", &xml[..=q[0]], &xml[q[1]..]);
+                files.extend(parts.iter().enumerate().map(|(j, (n, x))| (*n, if i == j { changed.as_bytes() } else { x.as_bytes() })));
+                read += usize::from(read_ods(&super::make_zip(&files)).is_ok());
+            }
+        }
+        assert!(read > 0, "{name}");
+    }
+}

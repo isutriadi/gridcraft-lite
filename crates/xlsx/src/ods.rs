@@ -37,9 +37,9 @@ const NAMESPACE: &str = "https://github.com/storytold/gridcraft/ods/1.0";
 /// Marks a formula whose result spilled, which ODF can only state as an array over that range.
 const DYNAMIC: &str = "gridcraft:dynamic";
 
-/// The most empty cells kept for their format alone, and the most rows kept for what they say.
+/// The most empty cells kept for their format alone, and the most rows and columns kept for theirs.
 const MAX_BLANKS: u64 = 400_000;
-const MAX_ROWS_KEPT: u32 = 200_000;
+const MAX_LINES: u32 = 1_200_000;
 /// A run of cells this wide that reaches the sheet's edge is the row's format, not its cells'.
 const WIDE: u32 = 1024;
 
@@ -110,6 +110,7 @@ pub fn read_ods_with(bytes: &[u8], functions: FunctionInfo) -> Result<(Workbook,
         names,
         ids: HashMap::new(),
         blanks: MAX_BLANKS,
+        lines: MAX_LINES,
         unread_formula: false,
         unread_value: false,
         formats_left_out: false,
@@ -262,6 +263,8 @@ struct Reader<'a> {
     ids: HashMap<String, StyleId>,
     /// How many more empty cells may be kept for their format.
     blanks: u64,
+    /// How many more rows and columns may be kept.
+    lines: u32,
     unread_formula: bool,
     unread_value: bool,
     formats_left_out: bool,
@@ -311,7 +314,7 @@ impl Reader<'_> {
                 style: l.cells.as_deref().map(|n| self.style(table, n)).filter(|id| *id != StyleId::DEFAULT),
                 ..LineInfo::default()
             };
-            if info != LineInfo::default() {
+            if info != LineInfo::default() && self.keeps(l.count) {
                 sheet.cols.extend((l.start..l.start + l.count).map(|c| (c, info)));
             }
             if self.breaks("table-column", COLUMN, l) {
@@ -328,7 +331,6 @@ impl Reader<'_> {
         if let Some(h) = t.rows.last().filter(|l| l.count > 1 && l.start + l.count == MAX_ROWS && !l.hidden).and_then(|l| height(self, l).0) {
             sheet.default_row_height = h;
         }
-        let mut left = MAX_ROWS_KEPT;
         for l in &t.rows {
             let (size, custom, broken) = height(self, l);
             let size = size.filter(|h| custom || *h != sheet.default_row_height);
@@ -346,12 +348,8 @@ impl Reader<'_> {
             if info == LineInfo::default() {
                 continue;
             }
-            match left.checked_sub(l.count) {
-                Some(n) => left = n,
-                None => {
-                    self.formats_left_out = true;
-                    continue;
-                }
+            if !self.keeps(l.count) {
+                continue;
             }
             sheet.rows.extend((l.start..l.start + l.count).map(|r| (r, info)));
         }
@@ -362,6 +360,14 @@ impl Reader<'_> {
         }
         sheet.print.title_cols = t.title_cols;
         sheet.print.title_rows = t.title_rows;
+    }
+
+    /// Whether so many more rows or columns may be kept.
+    fn keeps(&mut self, count: u32) -> bool {
+        let left = self.lines.checked_sub(count);
+        self.formats_left_out |= left.is_none();
+        self.lines = left.unwrap_or(self.lines);
+        left.is_some()
     }
 
     fn breaks(&self, family: &str, group: &str, l: &layout::Line) -> bool {
@@ -490,14 +496,11 @@ impl Reader<'_> {
             let mut styled = sheet.cols.range(run.col..run.col + run.cols).filter_map(|(_, l)| l.style);
             if id == StyleId::DEFAULT { styled.next().is_none() } else { styled.filter(|s| *s == id).count() == run.cols as usize }
         };
-        let mut left = MAX_ROWS_KEPT;
         for (run, id) in &runs {
             let Some(id) = id.filter(|id| run.cols >= WIDE && run.col + run.cols == MAX_COLS && !from_columns(sheet, run, *id)) else { continue };
-            let Some(n) = left.checked_sub(run.rows) else {
-                self.formats_left_out = true;
+            if !self.keeps(run.rows) {
                 continue;
-            };
-            left = n;
+            }
             for r in run.row..run.row + run.rows {
                 sheet.rows.entry(r).or_default().style = Some(id);
             }
