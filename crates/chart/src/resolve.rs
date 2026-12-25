@@ -477,7 +477,7 @@ fn category_label(wb: &Workbook, src: Option<(&gridcraft_model::Sheet, RangeRef)
         if let Some(c) = at {
             let code = wb.styles.get(s.style_id(c)).num_fmt.as_str();
             if !code.eq_ignore_ascii_case("general") {
-                return clip_label(&format_value_in(v, code, wb.date_system, wb.region).text, room);
+                return clip_label(&format_value_in(v, &gridcraft_numfmt::NumberFormat::parse_cached(code), wb.date_system, wb.region).text, room);
             }
         }
     }

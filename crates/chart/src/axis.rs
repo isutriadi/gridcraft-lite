@@ -2,7 +2,7 @@
 
 use gridcraft_core::region::{Region, default_region};
 use gridcraft_core::{DateSystem, Value, number_to_text};
-use gridcraft_numfmt::{format_value_in, number_in};
+use gridcraft_numfmt::{NumberFormat, format_value_in, number_in};
 
 /// Largest magnitude we plot; bigger values are clamped so ranges stay finite.
 pub(crate) const MAX_ABS: f64 = 1e300;
@@ -135,7 +135,7 @@ impl Fmt {
         if self.general {
             return number_in(general_text(v, step), self.region);
         }
-        let mut t = format_value_in(&Value::Number(v), &self.code, DateSystem::D1900, self.region).text;
+        let mut t = format_value_in(&Value::Number(v), &NumberFormat::parse_cached(&self.code), DateSystem::D1900, self.region).text;
         if t.chars().count() > 40 {
             t = t.chars().take(40).collect();
         }

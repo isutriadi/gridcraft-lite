@@ -7,7 +7,7 @@ use gridcraft_core::parse::parse_input;
 use gridcraft_core::region::{DateOrder, Region, default_region};
 use gridcraft_core::{CellRef, Value};
 use gridcraft_model::{Sheet, Workbook};
-use gridcraft_numfmt::{Formatted, format_general_fit_in, format_value_in};
+use gridcraft_numfmt::{Formatted, format_general_fit_in};
 
 use crate::display;
 
@@ -18,7 +18,7 @@ fn is_default(region: &Region) -> bool {
 
 /// A value through a format code, written as the workbook's region writes it.
 pub fn format(v: &Value, code: &str, wb: &Workbook) -> Formatted {
-    format_value_in(v, code, wb.date_system, wb.region)
+    display::format(v, code, wb)
 }
 
 /// A General number shortened to `chars` characters, or `None` when it does not fit.
