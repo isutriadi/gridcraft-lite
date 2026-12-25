@@ -3427,6 +3427,7 @@ dependencies = [
  "craft-drawingml",
  "craft-gridcraft-format",
  "craft-math",
+ "craft-odf",
  "craft-ods",
  "craft-offcrypto",
  "craft-opc",

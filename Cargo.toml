@@ -40,6 +40,8 @@ craft-stream-codecs = { git = "https://github.com/storytold/craft-libs", rev = "
 # Compound files ([MS-CFB]) and password-encrypted OOXML packages ([MS-OFFCRYPTO]).
 craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 craft-offcrypto = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
+# OpenDocument packages, styles and number formats, and its spreadsheets.
+craft-odf = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 craft-ods = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }
 # OPC zip packages (parts, relationships, the zip writer) under `crates/xlsx/src/package.rs`.
 craft-opc = { git = "https://github.com/storytold/craft-libs", rev = "d525cf04982a102cd219b437c96f4823b831d436", version = "0.1.0" }

@@ -580,3 +580,18 @@ Nothing to paste. = Tidak ada yang bisa ditempel.
 Reference isn't valid. = Referensi tidak sah.
 The cell or chart you're trying to change is on a protected sheet. = Sel atau bagan itu ada di lembar yang diproteksi.
 Cumulative % = % kumulatif
+
+# Yang tidak ikut tersimpan ke .ods
+An .ods file cannot keep these yet: {0}. Save as .xlsx to keep them. = Berkas .ods belum bisa menyimpan ini: {0}. Simpan sebagai .xlsx supaya tetap ada.
+charts = bagan
+pictures and drawings = gambar dan bentuk
+conditional formatting = format bersyarat
+data validation = validasi data
+PivotTables = tabel pivot
+table styles = gaya tabel
+filter criteria = kriteria filter
+sparklines = grafik mini
+slicers and form controls = pemotong data dan kontrol formulir
+ranges that stay editable on a protected sheet = rentang yang tetap bisa disunting di lembar terproteksi
+comment threads = balasan komentar
+macros = makro

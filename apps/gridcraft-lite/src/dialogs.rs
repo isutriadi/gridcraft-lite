@@ -10,8 +10,8 @@ use crate::form::{Field, Form, number};
 use crate::lang::{fill, tr};
 
 pub(crate) const DOCUMENTS: [&str; 10] = ["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "html", "htm"];
-/// What the engine can write.
-pub(crate) const SAVES: [&str; 4] = ["xlsx", "csv", "tsv", "html"];
+/// What a workbook is saved as: today's formats. The old .xls is only opened.
+pub(crate) const SAVES: [&str; 5] = ["xlsx", "ods", "csv", "tsv", "html"];
 pub(crate) const PICTURES: [&str; 3] = ["png", "jpg", "jpeg"];
 pub(crate) const FONTS: [&str; 6] = ["Arial", "Calibri", "Courier New", "DejaVu Sans", "Tahoma", "Times New Roman"];
 pub(crate) const SIZES: [&str; 14] = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "28", "36", "48"];
