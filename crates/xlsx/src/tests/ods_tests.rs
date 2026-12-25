@@ -1,6 +1,6 @@
 //! Original ODS packages assembled in Rust, not files from another spreadsheet application.
 
-use gridcraft_core::{CellRef, RangeRef, Value};
+use gridcraft_core::{CellError, CellRef, RangeRef, Value};
 
 use super::make_zip;
 use crate::{Format, IoError, read_ods, read_xlsx, sniff, write_xlsx};
@@ -40,21 +40,21 @@ fn ods_namespace_declaration_bomb_is_rejected() {
 }
 
 #[test]
-fn ods_typed_values_and_formula_caches_are_constants_and_survive_xlsx() {
+fn ods_typed_values_and_formulas_survive_xlsx() {
     let bytes = row(r#"
         <table:table-cell office:value-type="float" office:value="42.5"/>
         <table:table-cell office:value-type="boolean" office:boolean-value="true"/>
         <table:table-cell office:value-type="percentage" office:value="0.25"/>
         <table:table-cell office:value-type="currency" office:currency="USD" office:value="19.99"/>
         <table:table-cell office:value-type="string" office:string-value="literal =1+1"/>
-        <table:table-cell table:formula="of:=A1*2" office:value-type="float" office:value="85"><text:p>85</text:p></table:table-cell>
+        <table:table-cell table:formula="of:=[.A1]*2" office:value-type="float" office:value="85"><text:p>85</text:p></table:table-cell>
         <table:table-cell table:formula="of:=1/0" office:value-type="string"><text:p>#DIV/0!</text:p></table:table-cell>
-        <table:table-cell table:formula="of:=UNKNOWN()"/>
+        <table:table-cell table:formula="of:=A1 B2"/>
         <table:table-cell office:value-type="float" office:value="NaN"><text:p>unavailable</text:p></table:table-cell>
         <table:table-cell office:value-type="boolean" office:boolean-value="0"/>
     "#);
     let (wb, report) = read_ods(&bytes).unwrap();
-    assert!(report.warnings.iter().any(|w| w.contains("data-only") && w.contains("will not recalculate")));
+    assert!(report.warnings.iter().any(|w| w.contains("could not be read") && w.contains("will not recalculate")));
     assert!(report.warnings.iter().any(|w| w.contains("unsupported or missing")));
     let expected = [
         Value::Number(42.5),
@@ -63,14 +63,14 @@ fn ods_typed_values_and_formula_caches_are_constants_and_survive_xlsx() {
         Value::Number(19.99),
         text("literal =1+1"),
         Value::Number(85.0),
-        text("#DIV/0!"),
+        Value::Error(CellError::Div0),
         text("[Unavailable ODS formula result]"),
         text("unavailable"),
         Value::Bool(false),
     ];
     for (c, value) in expected.iter().enumerate() {
         assert_eq!(&wb.sheets[0].value(CellRef::new(0, c as u32)), value);
-        assert!(wb.sheets[0].cell(CellRef::new(0, c as u32)).unwrap().formula.is_none());
+        assert_eq!(wb.sheets[0].cell(CellRef::new(0, c as u32)).unwrap().formula.is_some(), c == 5 || c == 6);
     }
     let (reopened, _) = read_xlsx(&write_xlsx(&wb).unwrap()).unwrap();
     for (c, value) in expected.iter().enumerate() {
@@ -85,6 +85,9 @@ fn ods_ordered_text_preserves_paragraphs_runs_entities_spaces_tabs_and_breaks() 
     );
     let (wb, _) = read_ods(&bytes).unwrap();
     assert_eq!(wb.sheets[0].value(CellRef::new(0, 0)), text("one two & three four   five\tsix\nseven!<eight>\nnine"));
+    // LibreOffice writes spaces as they are; without line breaks in the XML they are meant.
+    let bytes = row(r#"<table:table-cell office:value-type="string"><text:p> a  b </text:p></table:table-cell>"#);
+    assert_eq!(read_ods(&bytes).unwrap().0.sheets[0].value(CellRef::new(0, 0)), text(" a  b "));
     let bytes = row(r#"<table:table-cell office:value-type="string"><text:p>  one
         <text:span> two  </text:span>  three <text:s text:c="0"/>four<text:s text:c="2"/>  </text:p><text:p><text:s/>  five  </text:p></table:table-cell>"#);
     assert_eq!(read_ods(&bytes).unwrap().0.sheets[0].value(CellRef::new(0, 0)), text("one two three four  \n  five"));
@@ -147,7 +150,7 @@ fn ods_dates_and_durations_use_formats_and_unsupported_values_stay_text() {
     }
     assert_eq!(wb.styles.get(s.cell(CellRef::new(0, 0)).unwrap().style).num_fmt.as_str(), "yyyy-mm-dd");
     assert_eq!(wb.styles.get(s.cell(CellRef::new(0, 2)).unwrap().style).num_fmt.as_str(), "[h]:mm:ss.000");
-    assert_eq!(report.warnings.len(), 2);
+    assert_eq!(report.warnings.len(), 1);
 }
 
 #[test]
@@ -256,8 +259,8 @@ fn ods_extension_error_cache_never_imports_its_placeholder_zero() {
         r#"<table:table-cell xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" calcext:value-type="error" office:value-type="float" office:value="0" table:formula="of:=1/0"><text:p>#DIV/0!</text:p></table:table-cell>"#,
     );
     let (wb, report) = read_ods(&bytes).unwrap();
-    assert_eq!(wb.sheets[0].value(CellRef::new(0, 0)), text("#DIV/0!"));
-    assert!(report.warnings.iter().any(|w| w.contains("unsupported or missing")));
+    assert_eq!(wb.sheets[0].value(CellRef::new(0, 0)), Value::Error(CellError::Div0));
+    assert!(report.warnings.is_empty());
 }
 
 #[test]

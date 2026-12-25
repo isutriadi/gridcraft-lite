@@ -112,6 +112,8 @@ pub(crate) struct App {
     pending: Steps,
     /// The file that waits for its password.
     locked: PathBuf,
+    /// What the last save could not keep, once said.
+    lost: String,
     /// First rows and columns shown, by workbook and sheet.
     pub places: HashMap<(u64, u64), (u32, u32)>,
     dir: PathBuf,
@@ -305,6 +307,7 @@ pub(crate) fn run(files: &[PathBuf]) -> Result<()> {
         then: Then::Stay,
         pending: Vec::new(),
         locked: PathBuf::new(),
+        lost: String::new(),
         places: HashMap::new(),
         dir: dir.unwrap_or_else(|| "/".into()),
         drag: None,
@@ -703,7 +706,9 @@ impl App {
     fn write(&mut self, name: &str, path: &Path) {
         let Some(text) = path.to_str() else { return self.fail("That file name is not valid text") };
         let id = if name == "pdf" { "file.exportPdf" } else { "file.saveAs" };
-        if let Err(e) = self.s.execute(id, json!({"path": text})) {
+        let params = json!({"path": text});
+        let lost = if name == "pdf" { String::new() } else { losses(&self.s, id, &params) };
+        if let Err(e) = self.s.execute(id, params) {
             return self.fail(&told(&e));
         }
         self.hide();
@@ -711,9 +716,17 @@ impl App {
         let plain = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv") || e.eq_ignore_ascii_case("tsv"));
         let text = if plain { "{0} saved. This file type keeps one sheet's text, not its formats." } else { "{0} saved" };
         self.say(&fill(tr(text), &[&file]));
-        if name != "pdf" {
+        if name == "pdf" {
+            return;
+        }
+        // Said once, and before the workbook closes: it still has what the file does not.
+        let news = if lost.is_empty() { String::new() } else { format!("{file}: {lost}") };
+        if !news.is_empty() && news != self.lost {
+            self.fail(&news);
+        } else {
             self.finish();
         }
+        self.lost = news;
     }
 
     /// Ask about unsaved changes, or close.
@@ -1219,6 +1232,16 @@ fn last(name: &str) -> usize {
         "comment" | "link" | "conditional" | "validation" | "name" | "unsaved" => 2,
         _ => 1,
     }
+}
+
+/// What a save leaves out, as a sentence; empty when nothing.
+fn losses(s: &Session, id: &str, params: &Json) -> String {
+    let losses = gridcraft_engine::cmd::file::save_losses(s, id, params);
+    if losses.left_out().is_empty() {
+        return losses.messages().join(" ");
+    }
+    let parts: Vec<&str> = losses.left_out().iter().map(|p| tr(p)).collect();
+    fill(tr("An .ods file cannot keep these yet: {0}. Save as .xlsx to keep them."), &[&parts.join(", ")])
 }
 
 /// The engine can write this kind of file.

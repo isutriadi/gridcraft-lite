@@ -4527,7 +4527,8 @@ fn xlsx_roundtrip_through_engine() {
     assert_eq!(v(&s, "B3"), Value::Number(3.0));
 }
 
-fn ods_fixture() -> Vec<u8> {
+/// A sheet with a formula; the cell also has `attribute`.
+fn ods_fixture(attribute: &str) -> Vec<u8> {
     use std::io::{Cursor, Write};
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
@@ -4539,7 +4540,8 @@ fn ods_fixture() -> Vec<u8> {
         ),
         (
             "content.xml",
-            r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.3"><office:body><office:spreadsheet><table:table table:name="Data"><table:table-row><table:table-cell office:value-type="float" office:value="42" table:formula="of:=SUM([.B1:.B2])"/><table:table-cell office:value-type="string"><text:p>Original data</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"#,
+            &r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.3"><office:body><office:spreadsheet><table:table table:name="Data"><table:table-row><table:table-cell office:value-type="float" office:value="42" table:formula="of:=SUM([.B1:.B2])"/><table:table-cell ATTRIBUTE office:value-type="string"><text:p>Original data</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"#
+                .replace("ATTRIBUTE", attribute),
         ),
     ] {
         zip.start_file(name, options).unwrap();
@@ -4548,9 +4550,12 @@ fn ods_fixture() -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
+/// What the reader leaves out of an .ods file: saving over the file would lose it.
+const UNREAD_ODS: &str = r#"table:content-validation-name="v1""#;
+
 #[test]
-fn ods_import_keeps_cached_values_and_reports_limits() {
-    let bytes = ods_fixture();
+fn ods_opens_with_formulas_and_says_what_was_left_out() {
+    let bytes = ods_fixture(UNREAD_ODS);
     assert_eq!(gridcraft_xlsx::sniff(&bytes), gridcraft_xlsx::Format::Ods);
     for name in ["source.ods", "source.xlsx"] {
         let mut s = s();
@@ -4559,23 +4564,20 @@ fn ods_import_keeps_cached_values_and_reports_limits() {
         assert!(s.take_ui_requests().iter().any(|r| matches!(r, crate::UiRequest::Message(_))));
         assert!(s.doc().unwrap().path.is_none());
         assert!(s.doc().unwrap().display_title().ends_with(".xlsx"));
-        assert_eq!(v(&s, "A1"), Value::Number(42.0));
         assert_eq!(v(&s, "B1"), Value::from("Original data"));
-        assert!(s.doc().unwrap().wb.active().unwrap().cell(CellRef::parse("A1").unwrap()).unwrap().formula.is_none());
-        let saved = s.execute("file.saveBytes", json!({"format": "xlsx"})).unwrap();
-        s.execute("file.open", json!({"name": "imported.xlsx", "base64": saved["base64"]})).unwrap();
-        assert_eq!(v(&s, "A1"), Value::Number(42.0));
+        s.execute("cell.set", json!({"cell": "B2", "input": "8"})).unwrap();
+        assert_eq!(v(&s, "A1"), Value::Number(8.0), "the formula calculates");
     }
 }
 
+/// Save never replaces a file that has something GridCraft did not read.
 #[test]
 #[cfg(not(target_arch = "wasm32"))]
-fn ods_import_never_reuses_source_as_save_target() {
+fn ods_with_unread_parts_is_never_the_save_target() {
     let nonce = unique_nonce();
     let dir = std::env::temp_dir().join(format!("gridcraft-ods-{}-{nonce}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
-    let bytes = ods_fixture();
-    for name in ["source.ods", "disguised.xlsx"] {
+    for (name, bytes) in [("source.ods", ods_fixture(UNREAD_ODS)), ("disguised.xlsx", ods_fixture(""))] {
         let path = dir.join(name);
         std::fs::write(&path, &bytes).unwrap();
         let mut s = s();
@@ -4585,15 +4587,32 @@ fn ods_import_never_reuses_source_as_save_target() {
         s.execute("file.save", json!({})).unwrap();
         assert!(s.take_ui_requests().iter().any(|r| matches!(r, crate::UiRequest::Dialog(name, _) if name == "saveAs")));
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
-        assert!(s.execute("file.saveAs", json!({"path": dir.join("source.ods")})).is_err());
-        assert!(s.execute("file.saveBytes", json!({"format": "ods"})).is_err());
-        let output = dir.join("converted.xlsx");
-        s.execute("file.saveAs", json!({"path": output})).unwrap();
-        assert!(!s.doc().unwrap().is_dirty());
-        assert_eq!(std::fs::read(&path).unwrap(), bytes);
-        s.execute("file.open", json!({"name": "converted.xlsx", "base64": crate::io::base64_encode(&std::fs::read(output).unwrap())})).unwrap();
-        assert_eq!(v(&s, "A1"), Value::Number(43.0));
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn ods_saves_to_its_own_file() {
+    let nonce = unique_nonce();
+    let dir = std::env::temp_dir().join(format!("gridcraft-ods-own-{}-{nonce}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("source.ods");
+    std::fs::write(&path, ods_fixture("")).unwrap();
+    let mut s = s();
+    s.execute("file.open", json!({"path": path})).unwrap();
+    s.execute("cell.set", json!({"cell": "B2", "input": "7"})).unwrap();
+    let r = s.execute("file.save", json!({})).unwrap();
+    assert!(r.get("warnings").is_none(), "{r}");
+    assert!(!s.doc().unwrap().is_dirty());
+    s.execute("file.open", json!({"path": path})).unwrap();
+    s.execute("cell.set", json!({"cell": "B2", "input": "9"})).unwrap();
+    assert_eq!(v(&s, "A1"), Value::Number(9.0));
+
+    // What the format has no place for is said.
+    s.execute("data.validation", json!({"range": "C1:C3", "type": "whole", "formula1": "1", "formula2": "5"})).unwrap();
+    let r = s.execute("file.saveAs", json!({"path": dir.join("other.ods")})).unwrap();
+    assert!(r["warnings"].to_string().contains("data validation"), "{r}");
     std::fs::remove_dir_all(dir).unwrap();
 }
 

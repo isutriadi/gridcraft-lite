@@ -1,4 +1,4 @@
-//! Opening and saving files: XLSX, legacy XLS import, XLSB and ODS data import, SYLK import, CSV/TSV, JSON (debug), HTML export.
+//! Opening and saving files: XLSX, ODS, legacy XLS import, XLSB data import, SYLK import, CSV/TSV, JSON (debug), HTML export.
 
 use std::fmt::Write as _;
 
@@ -327,7 +327,7 @@ fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, 
             "'{name}' is a legacy binary file but not an Excel workbook (no workbook stream). GridCraft can't open it."
         )));
     }
-    // Content wins over the extension: an ODS or XLSB package is imported as what it is,
+    // Content wins over the extension: an ODS or XLSB package is read as what it is,
     // whatever it is called; the extension only decides when the bytes don't say.
     let import = match sniffed {
         gridcraft_xlsx::Format::Ods => Some(FileKind::Ods),
@@ -337,8 +337,8 @@ fn read_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, 
         _ => kind.filter(|k| matches!(k, FileKind::Ods | FileKind::Xlsb)),
     };
     if let Some(import) = import {
-        let read = if import == FileKind::Ods { gridcraft_xlsx::read_ods } else { gridcraft_xlsx::read_xlsb };
-        let (wb, report) = read(bytes).map_err(|e| EngineError::Other(format!("We can't import '{name}': {e}")))?;
+        let read = if import == FileKind::Ods { gridcraft_xlsx::read_ods_with(bytes, XLSX_FUNCTIONS) } else { gridcraft_xlsx::read_xlsb(bytes) };
+        let (wb, report) = read.map_err(|e| EngineError::Other(format!("We can't import '{name}': {e}")))?;
         return Ok((wb, report.warnings));
     }
     // Text named `.xlsx` is read as text.
@@ -591,7 +591,7 @@ pub fn save_bytes(wb: &Workbook, path: &str) -> Result<Vec<u8>> {
     // a typo like `.cvs` would otherwise produce a file no other app recognises.
     let Some(kind) = FileKind::from_path(path) else {
         let name = std::path::Path::new(path).file_name().and_then(std::ffi::OsStr::to_str).unwrap_or(path);
-        return Err(EngineError::Other(format!("{name}: unknown file format. Save as .xlsx, .csv, .tsv, .json or .html.")));
+        return Err(EngineError::Other(format!("{name}: unknown file format. Save as .xlsx, .ods, .csv, .tsv, .json or .html.")));
     };
     save_bytes_as(wb, path, kind)
 }
@@ -617,7 +617,12 @@ pub fn save_bytes_as(wb: &Workbook, path: &str, kind: FileKind) -> Result<Vec<u8
             Err(EngineError::Other("Excel 97-2003 (.xls) is supported for import only. Save as .xlsx or another supported export format.".into()))
         }
         FileKind::Xlsb => Err(EngineError::Other("XLSB is supported for data import only. Save as .xlsx or another supported export format.".into())),
-        FileKind::Ods => Err(EngineError::Other("ODS is supported for data import only. Save as .xlsx or another supported export format.".into())),
+        FileKind::Ods => {
+            let shown = |v: &gridcraft_core::Value, code: &str| {
+                gridcraft_numfmt::format_value(v, &gridcraft_numfmt::NumberFormat::parse_cached(code), wb.date_system).text
+            };
+            gridcraft_xlsx::write_ods(wb, XLSX_FUNCTIONS, &shown).map_err(|e| EngineError::Other(e.to_string()))
+        }
         FileKind::Sylk => {
             Err(EngineError::Other("SYLK (.slk) is supported for import only. Save as .xlsx or another supported export format.".into()))
         }

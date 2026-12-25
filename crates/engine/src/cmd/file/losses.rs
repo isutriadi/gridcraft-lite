@@ -20,12 +20,15 @@ pub struct SaveLosses {
     /// Omitted chart sheets whose opaque graphs contain unsupported external relationships.
     unsupported_external_charts: Vec<(u64, String)>,
     native_alternative: bool,
+    /// What the workbook has that an .ods file is not given.
+    left_out: Vec<&'static str>,
 }
 
 impl PartialEq for SaveLosses {
     fn eq(&self, other: &SaveLosses) -> bool {
         let worksheets = |entries: &[(u64, String)]| entries.iter().map(|(uid, _)| *uid).collect::<std::collections::BTreeSet<_>>();
         worksheets(&self.excluded) == worksheets(&other.excluded)
+            && self.left_out == other.left_out
             && self.omitted_charts.iter().collect::<std::collections::BTreeSet<_>>()
                 == other.omitted_charts.iter().collect::<std::collections::BTreeSet<_>>()
             && self.unsupported_external_charts.iter().collect::<std::collections::BTreeSet<_>>()
@@ -34,8 +37,13 @@ impl PartialEq for SaveLosses {
 }
 
 impl SaveLosses {
+    /// What the workbook has that an .ods file is not given, by name.
+    pub fn left_out(&self) -> &[&'static str] {
+        &self.left_out
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.excluded.is_empty() && self.omitted_charts.is_empty() && self.unsupported_external_charts.is_empty()
+        self.excluded.is_empty() && self.omitted_charts.is_empty() && self.unsupported_external_charts.is_empty() && self.left_out.is_empty()
     }
 
     /// Whether a native copy avoids this XLSX loss without omitting chart sheets.
@@ -69,6 +77,9 @@ impl SaveLosses {
                 messages
                     .push(format!("The native workbook format cannot keep these chart sheets: {list}. Keep the original .xlsx file to retain them."));
             }
+        }
+        if !self.left_out.is_empty() {
+            messages.push(format!("GridCraft can't put these in an .ods file yet: {}. An .xlsx file keeps them.", self.left_out.join(", ")));
         }
         messages
     }
@@ -128,6 +139,7 @@ fn format_losses(wb: &gridcraft_model::Workbook, kind: Option<FileKind>) -> Save
     match kind {
         Some(FileKind::Xlsx) => xlsx_losses(wb),
         Some(FileKind::Json) => native_losses(wb),
+        Some(FileKind::Ods) => SaveLosses { left_out: gridcraft_xlsx::ods_omissions(wb), ..SaveLosses::default() },
         _ => SaveLosses::default(),
     }
 }
