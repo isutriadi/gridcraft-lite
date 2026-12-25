@@ -280,6 +280,8 @@ pub(crate) fn execute(s: &mut Session, steps: &Steps, overwrite: bool) -> gridcr
 pub(crate) fn run(files: &[PathBuf]) -> Result<()> {
     let win = Window::new(800, 560)?;
     let mut s = Session::new();
+    // Without this the session gives every document it runs a command on its own en-US region.
+    s.set_system_region(region::lookup(&locale()));
     s.prefs.sheets_in_new_workbook = 3;
     s.prefs.user_name = std::env::var("USER").unwrap_or_default();
     // The session runs commands while no lock on the fonts is held, so this can take it.
@@ -665,14 +667,6 @@ impl App {
         let read_only = params["readOnly"] == true;
         match self.s.execute("file.open", params) {
             Ok(_) => {
-                if let Some(d) = self.s.active_mut() {
-                    // The file does not say which region's formats to type and show.
-                    let clean = !d.is_dirty();
-                    Arc::make_mut(&mut d.wb).region = region::lookup(&locale());
-                    if clean {
-                        d.saved = d.wb.clone();
-                    }
-                }
                 if let Some(i) = unused.and_then(|uid| self.s.document_index(uid)) {
                     self.s.close_document(i);
                 }
