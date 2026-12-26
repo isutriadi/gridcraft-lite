@@ -177,6 +177,23 @@ impl Edit {
         found
     }
 
+    /// The start of a function name ending at the caret, and where it begins.
+    pub fn name_at_caret(&self) -> Option<(usize, String)> {
+        let word = |c: &char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_');
+        let before = self.chars.get(..self.caret)?;
+        if !self.is_formula() || self.point.is_some() || self.chars.get(self.caret).is_some_and(word) {
+            return None;
+        }
+        // Inside quotes it is text.
+        if before.iter().filter(|c| **c == '"').count() % 2 == 1 {
+            return None;
+        }
+        let from = before.iter().rposition(|c| !word(c)).map_or(0, |i| i + 1);
+        let operator = before.get(..from)?.iter().rev().find(|c| **c != ' ').is_some_and(|c| "=(+-*/^&<>,;:{".contains(*c));
+        let name: String = before.get(from..)?.iter().collect();
+        (operator && name.starts_with(|c: char| c.is_ascii_alphabetic())).then_some((from, name))
+    }
+
     /// The function whose arguments the caret is among.
     pub fn function(&self) -> Option<String> {
         if !self.is_formula() {
@@ -262,6 +279,16 @@ mod tests {
         assert_eq!(e.function(), None);
         e.key(LEFT, false, false);
         assert_eq!(e.function().as_deref(), Some("SUM"));
+    }
+
+    #[test]
+    fn a_function_name_is_recognised_where_one_can_stand() {
+        let name = |text: &str| Edit::new(at("A1"), 0, text, true).name_at_caret().map(|n| n.1);
+        assert_eq!(name("=su").as_deref(), Some("su"));
+        assert_eq!(name("=A1+IF(B1>0;ro").as_deref(), Some("ro"));
+        for not_one in ["su", "=\"su", "=12", "=SUM(", "=A1 b"] {
+            assert_eq!(name(not_one), None, "{not_one}");
+        }
     }
 
     #[test]

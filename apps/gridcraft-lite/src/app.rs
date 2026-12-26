@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use gridcraft_core::region;
+use gridcraft_core::{CellRef, RangeRef, region};
 use gridcraft_engine::selection::Selection;
 use gridcraft_engine::{DocState, EngineError, Session, Trust, UiRequest, io};
 use gridcraft_model::{CalcMode, ObjRef, Style, StyleTable, Workbook};
@@ -25,6 +25,7 @@ use crate::grid::Grid;
 use crate::lang::{fill, tr};
 use crate::objects::Objects;
 use crate::preview;
+use crate::suggest::Suggest;
 use crate::xwin::Window;
 use crate::{Result, TITLE, menu};
 
@@ -156,6 +157,12 @@ pub(crate) struct App {
     /// Page ends show on the sheet.
     pub breaks: bool,
     pub pages: Pages,
+    pub suggest: Suggest,
+    /// Where on the title bar a dialog is held while dragged.
+    grab: Option<(i32, i32)>,
+    /// The cell a range pick started at, and the range it made.
+    pub picking: Option<CellRef>,
+    pub picked: Option<RangeRef>,
 }
 
 /// The character a key types.
@@ -341,6 +348,10 @@ pub(crate) fn run(files: &[PathBuf]) -> Result<()> {
         traces: Traces::default(),
         breaks: false,
         pages: Pages::default(),
+        suggest: Suggest::default(),
+        grab: None,
+        picking: None,
+        picked: None,
     };
     app.c.resize(800, 560);
     app.s.add_document(blank(1));
@@ -679,6 +690,10 @@ impl App {
     }
 
     pub fn hide(&mut self) {
+        (self.grab, self.picking) = (None, None);
+        if self.picked.take().is_some() {
+            self.touched = true;
+        }
         if let Some(form) = self.form.take() {
             self.mark(form.extent());
         }
@@ -1188,6 +1203,9 @@ impl App {
         }
         self.notice.clear();
         if self.edit.is_some() {
+            if mods & (CTRL | ALT | SHIFT) == 0 && self.names_key(base) {
+                return Ok(());
+            }
             return self.edit_key(base, mods, typed);
         }
         if self.cell_key(base, mods, typed)? {
@@ -1257,7 +1275,14 @@ impl App {
             return Ok(());
         }
         let window = self.c.bounds();
+        if b.detail == 1 && self.pick_cell(x, y) {
+            return Ok(());
+        }
         if let Some(form) = &mut self.form {
+            if b.detail == 1 && form.on_title(x, y) {
+                self.grab = Some((x - form.r.x, y - form.r.y));
+                return Ok(());
+            }
             let before = form.extent();
             let reply = if form.press_tab(&self.c, x, y) { Reply::Stay } else { form.press(x, y, double, window) };
             self.mark(before);
@@ -1268,6 +1293,9 @@ impl App {
         self.touched = true;
         self.tab_from = None;
         self.note = None;
+        if b.detail == 1 && self.press_name(x, y) {
+            return Ok(());
+        }
         if b.detail == 3 {
             self.right_click(x, y);
             Ok(())
@@ -1308,6 +1336,9 @@ impl App {
     }
 
     fn release(&mut self, x: i32, y: i32) -> Result<()> {
+        if self.grab.take().is_some() || self.picking.take().is_some() {
+            return Ok(());
+        }
         if let Some(drag) = self.drag.take() {
             self.touched = true;
             return self.drop_drag(drag, x, y);
@@ -1331,6 +1362,15 @@ impl App {
     }
 
     fn motion(&mut self, x: i32, y: i32, dragged: bool) {
+        if let (Some((dx, dy)), Some(form)) = (self.grab, &mut self.form) {
+            let before = form.extent();
+            form.move_to(x - dx, y - dy, self.c.bounds());
+            let after = form.extent();
+            return self.mark(before.join(after));
+        }
+        if self.picking.is_some() {
+            return self.pick_to(x, y);
+        }
         if self.drag.is_some() {
             return self.drag_to(x, y);
         }

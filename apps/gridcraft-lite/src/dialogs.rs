@@ -374,6 +374,8 @@ fn data_form(p: &Place, name: &str) -> Option<Form> {
                 Field::text("title", "Chart title", ""),
                 pick("legend", "Legend", &LEGENDS, "Right"),
                 Field::check("labels", "Show values", false),
+                pick("trendline", "Trendline", &CHART_TRENDS, "None"),
+                Field::check("equation", "Show equation", true),
             ];
             Form::new("chart", "Chart", fields, &OK)
         }
@@ -1023,6 +1025,15 @@ fn validation(p: &Place, f: &Form, button: usize) -> Answer {
     Ok(vec![("data.validation", params)])
 }
 
+const CHART_TRENDS: [(&str, &str); 6] = [
+    ("None", ""),
+    ("Linear", "linear"),
+    ("Exponential", "exponential"),
+    ("Logarithmic", "logarithmic"),
+    ("Polynomial", "polynomial"),
+    ("Power", "power"),
+];
+
 fn chart(f: &Form) -> Answer {
     let mut params = chart_type(f, json!({"range": f.get("range")}));
     if !f.get("title").is_empty() {
@@ -1030,7 +1041,11 @@ fn chart(f: &Form) -> Answer {
     }
     // Without a `chart`, the options go to the sheet's newest chart: the one just made.
     let legend = value_of(&LEGENDS, &f.get("legend"));
-    Ok(vec![("insert.chart", params), ("chart.set", json!({"legend": legend, "dataLabels": f.on("labels")}))])
+    let mut steps: Steps = vec![("insert.chart", params), ("chart.set", json!({"legend": legend, "dataLabels": f.on("labels")}))];
+    if let Some(kind) = value_of(&CHART_TRENDS, &f.get("trendline")).filter(|k| !k.is_empty()) {
+        steps.push(("chart.addElement", json!({"element": "trendline", "on": true, "type": kind, "displayEquation": f.on("equation")})));
+    }
+    Ok(steps)
 }
 
 fn sort(p: &Place, f: &Form) -> Answer {

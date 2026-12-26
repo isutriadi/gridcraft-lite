@@ -456,6 +456,27 @@ impl Form {
         all
     }
 
+    /// The field the keys go to.
+    pub fn focused(&mut self) -> Option<&mut Field> {
+        self.fields.get_mut(self.focus)
+    }
+
+    /// A press on the title bar, which drags the dialog.
+    pub fn on_title(&self, x: i32, y: i32) -> bool {
+        !self.dropped() && R::new(self.r.x, self.r.y, self.r.w, TITLE).has(x, y)
+    }
+
+    /// Put the dialog's corner at `(x, y)`, keeping the title bar in the window.
+    pub fn move_to(&mut self, x: i32, y: i32, window: R) {
+        let x = x.clamp(window.x + 40 - self.r.w, window.right() - 40);
+        let y = y.clamp(window.y, window.bottom() - TITLE);
+        let (dx, dy) = (x - self.r.x, y - self.r.y);
+        self.r = R::new(x, y, self.r.w, self.r.h);
+        for f in &mut self.fields {
+            f.list.r = R::new(f.list.r.x + dx, f.list.r.y + dy, f.list.r.w, f.list.r.h);
+        }
+    }
+
     pub fn field(&mut self, id: &str) -> Option<&mut Field> {
         self.fields.iter_mut().find(|f| f.id == id)
     }
@@ -770,6 +791,10 @@ impl Form {
 }
 
 impl Field {
+    pub fn is_text(&self) -> bool {
+        matches!(self.kind, Kind::Text)
+    }
+
     fn draw(&self, c: &mut Canvas, focus: bool) {
         let r = self.list.r;
         let mid = r.y + (r.h - LINE_H) / 2;

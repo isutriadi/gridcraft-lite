@@ -116,7 +116,7 @@ impl App {
         MENU_H + BAR_H * BARS.len() as i32
     }
 
-    fn formula_rect(&self) -> R {
+    pub(crate) fn formula_rect(&self) -> R {
         R::new(0, self.top(), self.c.w, FORMULA_H)
     }
 
@@ -720,7 +720,7 @@ impl App {
             sheet: self.shown.sheet,
             version: self.shown.version,
             sel: d.selection.clone(),
-            refs: refs.unwrap_or_default(),
+            refs: refs.unwrap_or_else(|| self.picked.iter().filter(|_| self.form.is_some()).map(|r| (*r, paint::REFS[0])).collect()),
             copied,
             object,
             edit: self.edit_box(),
@@ -836,6 +836,7 @@ impl App {
     }
 
     fn sync_status(&mut self, changed: bool) {
+        self.offer_names();
         let function = self.edit.as_ref().and_then(Edit::function).unwrap_or_default();
         if function != self.hint.0 {
             let text = dialogs::describe_function(&mut self.s, &function).map(|f| f.0).unwrap_or_default();
@@ -1013,6 +1014,9 @@ impl App {
         }
         if let Some(files) = self.files.as_mut().filter(|f| touches(f.r)) {
             files.draw(&mut self.c);
+        }
+        if self.suggest.open() && touches(self.suggest.r) {
+            self.suggest.draw(&mut self.c);
         }
         match &mut self.popup {
             Some(Popup::Colors { picker, .. }) if touches(picker.r) => picker.draw(&mut self.c),
