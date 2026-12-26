@@ -7,6 +7,7 @@ use gridcraft_model::{CalcMode, HAlign, ObjRef, Sheet, Style, Underline, Visibil
 use serde_json::json;
 
 use crate::app::{App, Shown};
+use crate::audit::draw_pages;
 use crate::canvas::{Canvas, DARK, FACE, INK, LIGHT, R, SELECT, SHADE};
 use crate::cells::{Drag, dragged, row_of, rows};
 use crate::colors::{self, Picked, Picker};
@@ -96,7 +97,7 @@ fn step(entries: &[Entry], from: Option<usize>, back: bool) -> Option<usize> {
 }
 
 /// Views and modes with a tick in the menus.
-fn ticked(sh: &Sheet, manual: bool, act: &str) -> bool {
+fn ticked(sh: &Sheet, manual: bool, pages: bool, act: &str) -> bool {
     match act {
         "view.gridlines" => sh.show_gridlines,
         "view.headings" => sh.show_headings,
@@ -105,6 +106,7 @@ fn ticked(sh: &Sheet, manual: bool, act: &str) -> bool {
         "ui:freeze" => sh.freeze.is_some(),
         "ui:automatic" => !manual,
         "data.filter" => sh.autofilter.is_some(),
+        "ui:pageBreaks" => pages,
         _ => false,
     }
 }
@@ -332,7 +334,7 @@ impl App {
                 keys: i.keys,
                 act: i.act.to_owned(),
                 gray: gray(i.act),
-                ticked: self.sheet().is_some_and(|sh| ticked(sh, manual, i.act)),
+                ticked: self.sheet().is_some_and(|sh| ticked(sh, manual, self.breaks, i.act)),
             })
             .collect()
     }
@@ -1021,6 +1023,7 @@ impl App {
     }
 
     fn draw_cells(&mut self) {
+        self.find_pages();
         let Some(d) = self.s.active() else { return };
         let si = d.sheet_index();
         let Some(sh) = d.wb.sheet(si) else { return };
@@ -1029,9 +1032,15 @@ impl App {
             Some(Drag::Move(from, _, to)) if from != to => Some(to),
             _ => None,
         };
-        let scene = Scene { wb: &d.wb, si, sh, sel: &d.selection, copied: self.shown.copied.clone(), refs: self.shown.refs.clone(), target };
+        let arrows = self.traces.of((self.shown.sheet, d.revision));
+        let scene = Scene { wb: &d.wb, si, sh, sel: &d.selection, copied: self.shown.copied.clone(), refs: self.shown.refs.clone(), target, arrows };
         self.grid.draw(&mut self.c, &scene, self.edit.is_none() && self.object.is_none());
         self.objects.draw(&mut self.c, &self.grid, &d.wb, si, self.shown.object);
+        if self.breaks {
+            let old = self.c.clip(self.c.clipped(self.grid.cells()));
+            draw_pages(&mut self.c, &self.grid, &self.pages);
+            self.c.clip(old);
+        }
         if let Some(b) = self.list_button() {
             self.c.raised(b);
             self.c.arrow(b.x + b.w / 2, b.y + b.h / 2, 1, INK);

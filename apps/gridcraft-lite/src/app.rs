@@ -12,6 +12,7 @@ use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{ButtonPressEvent, KeyButMask, KeyPressEvent};
 
+use crate::audit::{Pages, Traces};
 use crate::canvas::{Canvas, R};
 use crate::cells::Drag;
 use crate::chrome::{Face, Popup, Status};
@@ -23,6 +24,7 @@ use crate::form::{self, Field, Form, Reply};
 use crate::grid::Grid;
 use crate::lang::{fill, tr};
 use crate::objects::Objects;
+use crate::preview;
 use crate::xwin::Window;
 use crate::{Result, TITLE, menu};
 
@@ -150,6 +152,10 @@ pub(crate) struct App {
     /// The window lost its picture, so all of the damage goes out.
     pub exposed: bool,
     pub quit: bool,
+    pub traces: Traces,
+    /// Page ends show on the sheet.
+    pub breaks: bool,
+    pub pages: Pages,
 }
 
 /// The character a key types.
@@ -332,6 +338,9 @@ pub(crate) fn run(files: &[PathBuf]) -> Result<()> {
         damage: Vec::new(),
         exposed: true,
         quit: false,
+        traces: Traces::default(),
+        breaks: false,
+        pages: Pages::default(),
     };
     app.c.resize(800, 560);
     app.s.add_document(blank(1));
@@ -559,8 +568,19 @@ impl App {
             "pick" => self.pick_list(),
             "zoomList" | "fontList" | "sizeList" | "borderList" | "fillList" | "colorList" => self.drop(name),
             "spelling" => self.spelling(),
+            "tracePrecedents" => self.trace(true),
+            "traceDependents" => self.trace(false),
+            "traceError" => self.trace_error(),
+            "removeArrows" => self.remove_arrows(),
+            "pageBreaks" => {
+                self.breaks = !self.breaks;
+                self.pages = Pages::default();
+                self.arrange();
+            }
+            "evaluate" | "watch" | "errors" => self.open_review(name),
+            "preview" => self.open_preview(1),
             "pivot" | "pivotItems" | "pivotOptions" | "pivotDetails" | "pivotDelete" => return self.pivot_ui(name),
-            "chartType" | "chartOptions" | "chartData" | "objectSize" | "shapeText" => {
+            "chartType" | "chartOptions" | "chartData" | "objectSize" | "shapeText" | "trendline" | "moveChart" => {
                 if let Some(form) = self.object.and_then(|o| dialogs::object_form(&self.s, o, name)) {
                     self.show(form);
                 }
@@ -589,6 +609,22 @@ impl App {
             (name, Some(_)) => self.open_dialog(name),
         }
         Ok(())
+    }
+
+    fn open_review(&mut self, name: &str) {
+        match dialogs::review_form(&mut self.s, name) {
+            Ok(form) => self.show(form),
+            Err(why) => self.say(&why),
+        }
+    }
+
+    fn open_preview(&mut self, page: usize) {
+        // The window less the dialog's title, count and buttons.
+        let room = (400.min(self.c.w - 30), self.c.h - 130);
+        match preview::form(&mut self.s, page, room) {
+            Ok(form) => self.show(form),
+            Err(why) => self.say(&why),
+        }
     }
 
     fn open_dialog(&mut self, name: &str) {
@@ -803,18 +839,32 @@ impl App {
         if !(1.0..=99.0).contains(&copies) {
             return Err(fill(tr("Enter {0} to {1}"), &["1", "99"]));
         }
-        let sheets = if form.get("sheets") == "Entire Workbook" { "all" } else { "active" };
+        let mut what = json!({"sheets": if form.get("sheets") == "Entire Workbook" { "all" } else { "active" }});
+        if form.get("sheets") == "Selection" {
+            what["range"] = json!(self.s.active().map(|d| d.selection.current().a1()));
+        }
+        for id in ["from", "to"] {
+            if !form.get(id).is_empty() {
+                what[id] = json!(form.num(id)?);
+            }
+        }
         // A new private folder, so nobody can plant a link at the file's name.
         let version = self.s.active().map_or(0, |d| d.revision);
         let dir = std::env::temp_dir().join(format!("gridcraft-lite-{}-{version}", std::process::id()));
         std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
         let file = dir.join("print.pdf");
-        let sent = self.s.run("file.exportPdf", json!({"path": file, "sheets": sheets})).and_then(|_| {
-            let run = std::process::Command::new("lp").arg("-n").arg(form::number(copies.floor())).arg("--").arg(&file).output();
-            let out = run.map_err(|e| e.to_string())?;
-            let problem = String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("Printing failed").to_owned();
-            if out.status.success() { Ok(()) } else { Err(problem) }
-        });
+        let sent = self
+            .s
+            .run("file.exportPdf", {
+                what["path"] = json!(file);
+                what
+            })
+            .and_then(|_| {
+                let run = std::process::Command::new("lp").arg("-n").arg(form::number(copies.floor())).arg("--").arg(&file).output();
+                let out = run.map_err(|e| e.to_string())?;
+                let problem = String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("Printing failed").to_owned();
+                if out.status.success() { Ok(()) } else { Err(problem) }
+            });
         let _ = std::fs::remove_dir_all(&dir);
         sent
     }
@@ -945,6 +995,26 @@ impl App {
                 dialogs::toggle_item(&mut form, button == 2);
                 self.keep(form, "");
             }
+            ("preview", 0 | 1) => {
+                let page: usize = form.get("page").parse().unwrap_or(1);
+                self.open_preview(if button == 0 { page.saturating_sub(1) } else { page + 1 });
+            }
+            ("preview", 2) => self.open_dialog("print"),
+            ("errors", 0 | 1) => {
+                let chosen = form.fields.iter().find(|f| f.id == "list").and_then(|f| f.list.sel);
+                if let Some(cell) = chosen.and_then(|i| dialogs::references(&mut self.s, "errors").into_iter().nth(i)) {
+                    if let Err(e) = self.command("edit.goTo", json!({"reference": cell})) {
+                        self.say(&e.to_string());
+                    }
+                    if button == 1 {
+                        // The arrows belong to the sheet that now shows.
+                        if let Err(e) = self.sync() {
+                            return self.say(&e.to_string());
+                        }
+                        self.trace_error();
+                    }
+                }
+            }
             ("solver", 0) => match dialogs::solve(&mut self.s, &form) {
                 Ok(lines) => {
                     self.follow = true;
@@ -994,6 +1064,7 @@ impl App {
                     // Stay open to go on with the next field or scenario.
                     "pivotFields" => self.open_dialog(form.name),
                     "scenarios" if button < 3 => self.open_dialog(form.name),
+                    "watch" => self.open_review(form.name),
                     _ => {}
                 }
             }
@@ -1288,9 +1359,10 @@ impl App {
 /// The button that closes a dialog without doing anything.
 fn last(name: &str) -> usize {
     match name {
-        "replace" | "spelling" | "pivotFields" | "pivotItems" => 3,
+        "replace" | "spelling" | "pivotFields" | "pivotItems" | "preview" => 3,
+        "evaluate" => 0,
         "scenarios" => 4,
-        "advancedFilter" => 2,
+        "advancedFilter" | "watch" | "errors" | "trendline" => 2,
         "comment" | "link" | "conditional" | "validation" | "name" | "unsaved" => 2,
         _ => 1,
     }
