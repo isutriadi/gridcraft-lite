@@ -4,6 +4,7 @@
 //! rectangles it changed, and nothing runs between events.
 mod app;
 mod appicon;
+mod audit;
 mod canvas;
 mod cells;
 mod chrome;
@@ -19,6 +20,7 @@ mod lang;
 mod menu;
 mod objects;
 mod paint;
+mod preview;
 mod xwin;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;

@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "gridcraft-lite"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ab_glyph_rasterizer",
  "gridcraft-chart",

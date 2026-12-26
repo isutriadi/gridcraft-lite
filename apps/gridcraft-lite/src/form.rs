@@ -153,6 +153,8 @@ pub(crate) enum Kind {
     /// A grid of characters.
     Palette,
     Note,
+    /// Pixels this wide.
+    Picture(Vec<u32>, i32),
 }
 
 pub(crate) struct Field {
@@ -207,7 +209,7 @@ impl Field {
         let mut f = Self::new(id, label, Kind::Choice);
         f.list.sel = items.iter().position(|i| i == value);
         f.list.items = items;
-        f.list.words = !matches!(id, "font" | "sheet" | "column" | "column2" | "column3" | "format" | "field");
+        f.list.words = !matches!(id, "font" | "sheet" | "column" | "column2" | "column3" | "format" | "field" | "series");
         value.clone_into(&mut f.text);
         f
     }
@@ -231,6 +233,14 @@ impl Field {
         f.list.items = chars.chars().map(String::from).collect();
         f.list.sel = Some(0);
         f.height = (f.list.items.len() as i32 + PALETTE.0 - 1) / PALETTE.0 * PALETTE.1 + 6;
+        f
+    }
+
+    /// A drawing as it is, `width` pixels a row.
+    pub fn picture(pixels: Vec<u32>, width: i32) -> Self {
+        let height = pixels.len() as i32 / width.max(1);
+        let mut f = Self::new("", "", Kind::Picture(pixels, width));
+        f.height = height + 8;
         f
     }
 
@@ -455,7 +465,7 @@ impl Form {
     }
 
     fn stoppable(&self, i: usize) -> bool {
-        self.fields.get(i).is_none_or(|f| f.tab == self.tab && !matches!(f.kind, Kind::Note))
+        self.fields.get(i).is_none_or(|f| f.tab == self.tab && !matches!(f.kind, Kind::Note | Kind::Picture(..)))
     }
 
     /// Everything the dialog paints over, its open list included.
@@ -494,6 +504,7 @@ impl Form {
             f.list.r = match f.kind {
                 Kind::List | Kind::Palette => R::new(self.r.x + x, self.r.y + y, w, f.height - 6),
                 Kind::Note | Kind::Check(_) => R::new(self.r.x + x, self.r.y + y, w, f.height - 4),
+                Kind::Picture(_, wide) => R::new(self.r.x + (self.r.w - wide) / 2, self.r.y + y, wide, f.height - 8),
                 _ => {
                     let label = if f.half { 96 } else { LABEL };
                     R::new(self.r.x + x + label, self.r.y + y, w - label, f.height - 4)
@@ -704,7 +715,7 @@ impl Form {
                     }
                 }
             }
-            Kind::Note => {}
+            Kind::Note | Kind::Picture(..) => {}
         }
         Reply::Stay
     }
@@ -768,6 +779,10 @@ impl Field {
         }
         match &self.kind {
             Kind::Note => c.text_in(r, &self.text, INK),
+            Kind::Picture(pixels, _) => {
+                c.paste(r, pixels);
+                c.frame(R::new(r.x - 1, r.y - 1, r.w + 2, r.h + 2), 1, INK);
+            }
             Kind::Check(on) => {
                 let b = R::new(r.x, r.y + (r.h - 13) / 2, 13, 13);
                 c.sunken(b, LIGHT);

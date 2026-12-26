@@ -368,7 +368,7 @@ fn change_scenarios(s: &mut Session, f: &Form, button: usize) -> Answer {
 // ---- Solver ----
 
 /// A number as it is typed with the region's decimal sign.
-fn typed_number(s: &Session, text: &str) -> String {
+pub(super) fn typed_number(s: &Session, text: &str) -> String {
     let Some(d) = s.active().filter(|_| text.parse::<f64>().is_ok()) else { return text.to_owned() };
     local(&format!("={text}"), &d.wb, d.sheet_index()).trim_start_matches('=').to_owned()
 }

@@ -124,7 +124,9 @@ pub(crate) const KINDS: [&str; 10] =
     ["All", "Financial", "Date & Time", "Math & Trig", "Statistical", "Lookup & Reference", "Database", "Text", "Logical", "Information"];
 const NO_COLUMN: &str = "-";
 mod analysis;
+mod review;
 pub(crate) use analysis::{filter_picked, pivot_here, pivot_picked, scenario_picked, solve, toggle_item};
+pub(crate) use review::references;
 
 const OK: [&str; 2] = ["OK", "Cancel"];
 
@@ -413,7 +415,9 @@ fn sheet_form(p: &Place, name: &str) -> Option<Form> {
         "pageSetup" => page_setup(p),
         "print" => {
             let fields = vec![
-                Field::choice("sheets", "Print", strings(&["Active Sheet", "Entire Workbook"]), "Active Sheet"),
+                Field::choice("sheets", "Print", strings(&["Active Sheet", "Entire Workbook", "Selection"]), "Active Sheet"),
+                Field::text("from", "From page", ""),
+                Field::text("to", "To page", ""),
                 Field::text("copies", "Copies", "1"),
             ];
             Form::new("print", "Print", fields, &["Print", "Cancel"])
@@ -703,6 +707,8 @@ fn page_setup(p: &Place) -> Form {
         Field::number("right", "Right (cm)", cm(1)).half().tab(1),
         Field::number("top", "Top (cm)", cm(2)).half().tab(1),
         Field::number("bottom", "Bottom (cm)", cm(3)).half().tab(1),
+        Field::check("centerH", "Centre across", v.center_h).tab(1),
+        Field::check("centerV", "Centre down", v.center_v).tab(1),
         Field::text("header", "Header", v.header.clone()).tab(2),
         Field::text("footer", "Footer", v.footer.clone()).tab(2),
         Field::note(tr("&L left  &C center  &R right  &P page  &N pages  &D date  &F file")).tab(2),
@@ -736,6 +742,9 @@ fn apply_page(f: &Form) -> Answer {
     if margins != json!({}) {
         steps.push(("pageLayout.margins", margins));
     }
+    if f.changed("centerH") || f.changed("centerV") {
+        steps.push(("pageLayout.pageSetup", json!({"centerH": f.on("centerH"), "centerV": f.on("centerV")})));
+    }
     if f.changed("header") || f.changed("footer") {
         steps.push(("pageLayout.headerFooter", json!({"header": f.get("header"), "footer": f.get("footer")})));
     }
@@ -755,6 +764,11 @@ fn apply_page(f: &Form) -> Answer {
 
 // ---- Objects ----
 
+/// The dialogs that check formulas; the error says why there is nothing to show.
+pub(crate) fn review_form(s: &mut Session, name: &str) -> Result<Form, String> {
+    review::form(s, name)
+}
+
 /// The dialog called `name` about a selected chart, picture or shape.
 pub(crate) fn object_form(s: &Session, o: ObjRef, name: &str) -> Option<Form> {
     let p = place(s)?;
@@ -769,6 +783,8 @@ pub(crate) fn object_form(s: &Session, o: ObjRef, name: &str) -> Option<Form> {
     }
     let chart = p.sh.charts.iter().find(|x| x.id == o.id)?;
     Some(match name {
+        "trendline" => review::trendline_form(s, chart),
+        "moveChart" => return review::move_form(s),
         "chartType" => {
             let fields = vec![pick("type", "Chart type", &CHARTS, "Column"), pick("subtype", "Sub-type", &SUBTYPES, "Clustered")];
             Form::new("chartType", "Chart Type", fields, &OK)
@@ -780,6 +796,8 @@ pub(crate) fn object_form(s: &Session, o: ObjRef, name: &str) -> Option<Form> {
                 pick("legend", "Legend", &LEGENDS, legend),
                 Field::check("labels", "Show values", chart.data_labels),
                 Field::check("gridlines", "Gridlines", chart.gridlines),
+                Field::text("xTitle", "Category axis title", chart.x_title.clone().unwrap_or_default()),
+                Field::text("yTitle", "Value axis title", chart.y_title.clone().unwrap_or_default()),
             ];
             Form::new("chartOptions", "Chart Options", fields, &OK)
         }
@@ -791,7 +809,12 @@ pub(crate) fn object_form(s: &Session, o: ObjRef, name: &str) -> Option<Form> {
     })
 }
 
-fn apply_object(f: &Form, o: ObjRef) -> Answer {
+fn apply_object(s: &Session, f: &Form, button: usize, o: ObjRef) -> Answer {
+    match f.name {
+        "trendline" => return review::trendline(f, o, button),
+        "moveChart" => return review::move_chart(s, f, o),
+        _ => {}
+    }
     let id = o.id;
     Ok(vec![match f.name {
         "objectSize" => {
@@ -804,7 +827,10 @@ fn apply_object(f: &Form, o: ObjRef) -> Answer {
             let legend = value_of(&LEGENDS, &f.get("legend"));
             (
                 "chart.set",
-                json!({"chart": id, "title": f.get("title"), "legend": legend, "dataLabels": f.on("labels"), "gridlines": f.on("gridlines")}),
+                json!({
+                    "chart": id, "title": f.get("title"), "legend": legend, "dataLabels": f.on("labels"), "gridlines": f.on("gridlines"),
+                    "xTitle": f.get("xTitle"), "yTitle": f.get("yTitle"),
+                }),
             )
         }
         _ => ("chart.selectData", json!({"chart": id, "range": f.get("range"), "byRows": f.get("rows") == "Rows"})),
@@ -836,10 +862,16 @@ pub(crate) fn submit(s: &mut Session, f: &Form, button: usize, object: Option<Ob
     if matches!(f.name, "pivotFields" | "pivotItems" | "pivotOptions" | "advancedFilter" | "consolidate" | "dataTable" | "scenarios") {
         return analysis::submit(s, f, button);
     }
-    let Some(p) = place(s) else { return Ok(Vec::new()) };
-    if let Some(o) = object.filter(|_| matches!(f.name, "objectSize" | "shapeText" | "chartType" | "chartOptions" | "chartData")) {
-        return apply_object(f, o);
+    let on_object = matches!(f.name, "objectSize" | "shapeText" | "chartType" | "chartOptions" | "chartData" | "trendline" | "moveChart");
+    if let Some(o) = object.filter(|_| on_object) {
+        return apply_object(s, f, button, o);
     }
+    if f.name == "watch" {
+        let watched = review::references(s, "watch");
+        let Some(p) = place(s) else { return Ok(Vec::new()) };
+        return review::submit_watch(watched, &p, f, button);
+    }
+    let Some(p) = place(s) else { return Ok(Vec::new()) };
     match f.name {
         "formatCells" => apply_format(&p, f),
         "pageSetup" => apply_page(f),
@@ -1135,7 +1167,7 @@ pub(crate) fn cell_input(wb: &Workbook, si: usize, sh: &Sheet, at: CellRef) -> S
 
 #[cfg(test)]
 mod tests {
-    use super::{FILTERS, Json, build, custom_filter, json, object_form, submit};
+    use super::{FILTERS, Json, build, custom_filter, json, object_form, review_form, submit};
     use crate::app::execute;
     use crate::canvas::Canvas;
     use crate::form::Form;
@@ -1236,9 +1268,13 @@ mod tests {
         let mut forms: Vec<Form> = DIALOGS.iter().map(|n| build(&mut s, n).unwrap_or_else(|| panic!("no dialog {n}"))).collect();
         forms.extend([custom_filter(true), custom_filter(false)]);
         s.execute("insert.chart", json!({"range": "A1:C4"})).expect("a chart");
+        s.execute("cell.set", json!({"cell": "E5", "input": "=1/0"})).expect("an error");
+        s.execute("selection.set", json!({"range": "E5"})).expect("a selection");
+        forms.extend(["evaluate", "watch", "errors"].map(|n| review_form(&mut s, n).unwrap_or_else(|e| panic!("{n}: {e}"))));
+        forms.push(crate::preview::form(&mut s, 1, (300, 300)).expect("a page"));
         s.execute("insert.shape", json!({"kind": "ellipse"})).expect("a shape");
         for o in crate::objects::all(s.active().and_then(|d| d.wb.active()).expect("a sheet")) {
-            let names = ["objectSize", "shapeText", "chartType", "chartOptions", "chartData"];
+            let names = ["objectSize", "shapeText", "chartType", "chartOptions", "chartData", "trendline", "moveChart"];
             forms.extend(names.iter().filter_map(|n| object_form(&s, o, n)));
         }
         let made = json!({"source": "Sheet1!A1:C4", "destination": "Sheet1!H1", "rows": ["Kota"], "values": [{"field": "Jumlah"}]});

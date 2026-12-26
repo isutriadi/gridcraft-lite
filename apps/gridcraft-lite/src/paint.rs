@@ -6,6 +6,7 @@ use gridcraft_engine::cf::{CfCache, CfLook, icon_count};
 use gridcraft_engine::{Selection, display, regional, tables};
 use gridcraft_model::{BorderLine, BorderStyle, Color, HAlign, PatternType, Sheet, Style, Underline, VAlign, VertAlign, Workbook};
 
+use crate::audit::{Arrow, draw_arrows};
 use crate::canvas::{Canvas, FACE, INK, LIGHT, R, SHADE};
 use crate::fonts::{Type, UI, UI_BOLD, fonts};
 use crate::grid::Grid;
@@ -31,6 +32,8 @@ pub(crate) struct Scene<'a> {
     pub refs: Vec<(RangeRef, u32)>,
     /// The mouse is over a place that a drag would fill or move to.
     pub target: Option<RangeRef>,
+    /// Traced arrows.
+    pub arrows: &'a [Arrow],
 }
 
 struct Cell {
@@ -136,6 +139,7 @@ impl Grid {
             }
         }
         c.clip(self.cells().cut(whole));
+        draw_arrows(c, self, s.arrows);
         // The edge of the frozen part.
         if self.cols.freeze > 0 {
             c.fill(R::new(self.cols.split - 1, self.rows.start, 1, self.area.h), INK);
@@ -754,7 +758,7 @@ mod tests {
         let mut c = Canvas::new(600, 300);
         let mut g = Grid::new();
         g.fit(sh, c.bounds());
-        g.draw(&mut c, &Scene { wb: &d.wb, si, sh, sel: &d.selection, copied: vec![], refs: vec![], target: None }, true);
+        g.draw(&mut c, &Scene { wb: &d.wb, si, sh, sel: &d.selection, copied: vec![], refs: vec![], target: None, arrows: &[] }, true);
         (c, g)
     }
 
