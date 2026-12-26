@@ -855,7 +855,10 @@ pub fn flash_fill(cx: &mut Ctx, sheet: usize, at: CellRef) -> Result<usize> {
     if examples.is_empty() {
         return Ok(0);
     }
-    let Some(program) = learn(&examples) else { return Ok(0) };
+    // A column heading fits no pattern, so when everything together teaches nothing, the
+    // examples under it are tried alone.
+    let headed = examples.len() > 1 && !sh.value(CellRef::new(top, at.col)).is_empty();
+    let Some(program) = learn(&examples).or_else(|| examples.get(1..).filter(|_| headed).and_then(learn)) else { return Ok(0) };
     let mut n = 0;
     let style = sh.style_id(CellRef::new(top, at.col));
     let mut writes = Vec::new();
@@ -1014,6 +1017,18 @@ mod tests {
         s.execute("data.flashFill", serde_json::json!({})).unwrap();
         let sh = s.doc().unwrap().wb.active().unwrap();
         assert_eq!(sh.value(CellRef::new(1, 1)), Value::from("03/12/2023"));
+    }
+
+    #[test]
+    fn flash_fill_learns_under_a_column_heading() {
+        let mut s = crate::Session::new();
+        s.new_workbook();
+        let values = serde_json::json!([["Name", "First"], ["Ana Putri", "Ana"], ["Budi Santoso", null]]);
+        s.execute("range.setValues", serde_json::json!({"range": "A1", "values": values})).unwrap();
+        s.execute("selection.set", serde_json::json!({"cell": "B3"})).unwrap();
+        s.execute("data.flashFill", serde_json::json!({})).unwrap();
+        let sh = s.doc().unwrap().wb.active().unwrap();
+        assert_eq!(sh.value(CellRef::new(2, 1)), Value::from("Budi"));
     }
 
     #[test]

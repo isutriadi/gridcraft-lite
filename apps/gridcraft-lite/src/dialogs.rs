@@ -12,6 +12,8 @@ use crate::lang::{fill, tr};
 pub(crate) const DOCUMENTS: [&str; 10] = ["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv", "txt", "html", "htm"];
 /// What a workbook is saved as: today's formats. The old .xls is only opened.
 pub(crate) const SAVES: [&str; 5] = ["xlsx", "ods", "csv", "tsv", "html"];
+/// Files that Import Text takes.
+pub(crate) const TEXTS: [&str; 3] = ["csv", "tsv", "txt"];
 pub(crate) const PICTURES: [&str; 3] = ["png", "jpg", "jpeg"];
 pub(crate) const FONTS: [&str; 6] = ["Arial", "Calibri", "Courier New", "DejaVu Sans", "Tahoma", "Times New Roman"];
 pub(crate) const SIZES: [&str; 14] = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "28", "36", "48"];
@@ -121,6 +123,9 @@ const CHARACTERS: &str = "©®™§¶†‡•…–—‘’“”«»°±×÷�
 pub(crate) const KINDS: [&str; 10] =
     ["All", "Financial", "Date & Time", "Math & Trig", "Statistical", "Lookup & Reference", "Database", "Text", "Logical", "Information"];
 const NO_COLUMN: &str = "-";
+mod analysis;
+pub(crate) use analysis::{filter_picked, pivot_here, pivot_picked, scenario_picked, solve, toggle_item};
+
 const OK: [&str; 2] = ["OK", "Cancel"];
 
 /// Engine commands to run as one undo step.
@@ -456,6 +461,9 @@ fn other_form(s: &mut Session, name: &str) -> Option<Form> {
             let mut form = Form::new("function", "Insert Function", fields, &OK);
             describe(s, &mut form);
             form
+        }
+        "pivotFields" | "pivotItems" | "pivotOptions" | "advancedFilter" | "consolidate" | "dataTable" | "scenarios" | "solver" => {
+            return analysis::form(s, name);
         }
         "keys" => {
             let lines = [
@@ -823,7 +831,11 @@ fn chart_type(f: &Form, mut params: Json) -> Json {
 // ---- Answers ----
 
 /// The commands a dialog's button stands for. `Err` is a message to show in the dialog.
-pub(crate) fn submit(s: &Session, f: &Form, button: usize, object: Option<ObjRef>) -> Answer {
+pub(crate) fn submit(s: &mut Session, f: &Form, button: usize, object: Option<ObjRef>) -> Answer {
+    // These read the workbook through the engine, which needs the session to itself.
+    if matches!(f.name, "pivotFields" | "pivotItems" | "pivotOptions" | "advancedFilter" | "consolidate" | "dataTable" | "scenarios") {
+        return analysis::submit(s, f, button);
+    }
     let Some(p) = place(s) else { return Ok(Vec::new()) };
     if let Some(o) = object.filter(|_| matches!(f.name, "objectSize" | "shapeText" | "chartType" | "chartOptions" | "chartData")) {
         return apply_object(f, o);
@@ -1130,7 +1142,12 @@ mod tests {
     use gridcraft_engine::{EngineError, Session};
 
     /// Every dialog of the menus, with the button that applies it.
-    const DIALOGS: [&str; 36] = [
+    const DIALOGS: [&str; 41] = [
+        "advancedFilter",
+        "consolidate",
+        "dataTable",
+        "scenarios",
+        "solver",
         "formatCells",
         "pasteSpecial",
         "series",
@@ -1198,9 +1215,12 @@ mod tests {
             "conditional" | "goalSeek" => vec![("value", "6")],
             "validation" => vec![("formula1", "a,b")],
             "name" => vec![("name", "Data_1")],
+            "consolidate" => vec![("source1", "B1:C4")],
+            "dataTable" => vec![("range", "E1:F2"), ("columnInput", "H1")],
+            "scenarios" => vec![("name", "Base")],
             _ => vec![],
         };
-        for name in DIALOGS.iter().filter(|n| !matches!(**n, "goalSeek" | "pasteSpecial" | "unprotect" | "find" | "replace")) {
+        for name in DIALOGS.iter().filter(|n| !matches!(**n, "goalSeek" | "pasteSpecial" | "unprotect" | "find" | "replace" | "solver")) {
             let mut s = session();
             let mut form = build(&mut s, name).unwrap_or_else(|| panic!("no dialog {name}"));
             filled(name).into_iter().for_each(|(id, v)| set(&mut form, id, v));
@@ -1221,6 +1241,10 @@ mod tests {
             let names = ["objectSize", "shapeText", "chartType", "chartOptions", "chartData"];
             forms.extend(names.iter().filter_map(|n| object_form(&s, o, n)));
         }
+        let made = json!({"source": "Sheet1!A1:C4", "destination": "Sheet1!H1", "rows": ["Kota"], "values": [{"field": "Jumlah"}]});
+        s.execute("insert.pivotTable", made).expect("a report");
+        s.execute("selection.set", json!({"range": "H1"})).expect("a selection");
+        forms.extend(["pivotFields", "pivotItems", "pivotOptions"].map(|n| build(&mut s, n).unwrap_or_else(|| panic!("no dialog {n}"))));
         let mut wrong = Vec::new();
         for form in &forms {
             for (text, room) in form.words() {
@@ -1241,7 +1265,7 @@ mod tests {
     fn format_cells_changes_only_what_was_changed_in_one_undo_step() {
         let mut s = session();
         let mut f = build(&mut s, "formatCells").expect("a dialog");
-        assert!(submit(&s, &f, 0, None).is_ok_and(|steps| steps.is_empty()), "an untouched dialog changes nothing");
+        assert!(submit(&mut s, &f, 0, None).is_ok_and(|steps| steps.is_empty()), "an untouched dialog changes nothing");
         for (id, v) in [("category", "Number"), ("decimals", "1"), ("h", "Center"), ("size", "14"), ("fill", "#3366FF"), ("border", "All")] {
             set(&mut f, id, v);
         }
@@ -1252,7 +1276,7 @@ mod tests {
         assert_eq!((st.num_fmt.as_str(), st.font.size, st.font.bold), ("#,##0.0", 14.0, false));
         assert_eq!(Some(d.undo.len()), undo.map(|n| n + 1));
         set(&mut f, "rotation", "tegak");
-        assert!(submit(&s, &f, 0, None).is_err());
+        assert!(submit(&mut s, &f, 0, None).is_err());
     }
 
     #[test]
