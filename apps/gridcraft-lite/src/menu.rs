@@ -19,7 +19,7 @@ pub(crate) struct Menu {
     pub items: &'static [Item],
 }
 
-pub(crate) const MENUS: [Menu; 9] = [
+pub(crate) const MENUS: [Menu; 10] = [
     Menu {
         title: "&File",
         items: &[
@@ -135,6 +135,8 @@ pub(crate) const MENUS: [Menu; 9] = [
             item("&Unprotect Sheet...", "", "ui:unprotect"),
             LINE,
             item("&Goal Seek...", "", "ui:goalSeek"),
+            item("Sce&narios...", "", "ui:scenarios"),
+            item("Sol&ver...", "", "ui:solver"),
             item("Select P&recedents", "Ctrl+[", "formulas.selectPrecedents"),
             item("Select &Dependents", "Ctrl+]", "formulas.selectDependents"),
             LINE,
@@ -148,12 +150,16 @@ pub(crate) const MENUS: [Menu; 9] = [
             item("&Sort...", "", "ui:sort"),
             item("Auto&Filter", "Ctrl+Shift+L", "data.filter"),
             item("Show &All", "", "data.clearFilter"),
+            item("Ad&vanced Filter...", "", "ui:advancedFilter"),
             LINE,
             item("Su&btotals...", "", "ui:subtotal"),
             item("Va&lidation...", "", "ui:validation"),
             item("T&ext to Columns...", "", "ui:textToColumns"),
+            item("Flash F&ill", "", "data.flashFill"),
+            item("&Consolidate...", "", "ui:consolidate"),
+            item("&Table...", "", "ui:dataTable"),
+            item("I&mport Text File...", "", "ui:import"),
             item("&Remove Duplicates", "", "data.removeDuplicates"),
-            item("&PivotTable...", "", "ui:pivot"),
             LINE,
             item("&Group", "Alt+Shift+Right", "data.group"),
             item("&Ungroup", "Alt+Shift+Left", "data.ungroup"),
@@ -161,6 +167,18 @@ pub(crate) const MENUS: [Menu; 9] = [
             item("Sho&w Detail", "", "data.showDetail"),
             LINE,
             item("Refresh Data", "Alt+F5", "data.refreshAll"),
+        ],
+    },
+    Menu {
+        title: "&PivotTable",
+        items: &[
+            item("&Create or Edit Fields...", "", "ui:pivot"),
+            item("Field &Settings...", "", "ui:pivotItems"),
+            item("&Options...", "", "ui:pivotOptions"),
+            LINE,
+            item("Show &Details", "", "ui:pivotDetails"),
+            item("&Refresh", "Alt+F5", "data.refreshAll"),
+            item("De&lete", "", "ui:pivotDelete"),
         ],
     },
     // Filled with the open documents when shown.

@@ -271,6 +271,9 @@ pub(super) fn update(s: &mut Session, p: &Json, f: impl FnOnce(&mut PivotTable, 
     })
 }
 
+/// The most items of a field that `pivot.fields` lists.
+const MAX_FIELD_ITEMS: usize = 1000;
+
 pub(super) fn fields(s: &mut Session, p: &Json) -> Result<Json> {
     let (si, pi) = find_pivot(s, p)?;
     let d = s.doc()?;
@@ -307,6 +310,12 @@ pub(super) fn fields(s: &mut Session, p: &Json) -> Result<Json> {
             .collect(),
         Err(_) => vec![],
     };
+    // Every item of one field, grouped as the report groups it: what a filter chooses from.
+    let items = str_param(p, "items").zip(src.as_ref().ok()).and_then(|(name, src)| {
+        let col = src.headers.iter().position(|h| h.eq_ignore_ascii_case(name))?;
+        let group = pt.rows.iter().chain(&pt.columns).find(|f| f.source_col.eq_ignore_ascii_case(name)).map(|f| f.date_group);
+        Some(pv::distinct_labels(&d.wb, src, col, group.unwrap_or(PivotDateGroup::None), MAX_FIELD_ITEMS))
+    });
     let mut list = list;
     for c in &pt.calculated_fields {
         let areas: Vec<&str> = if pt.values.iter().any(|v| v.source_col.eq_ignore_ascii_case(&c.name)) { vec!["values"] } else { vec![] };
@@ -314,6 +323,9 @@ pub(super) fn fields(s: &mut Session, p: &Json) -> Result<Json> {
     }
     if let Some(m) = out.as_object_mut() {
         m.insert("fields".into(), Json::Array(list));
+        if let Some(items) = items {
+            m.insert("items".into(), json!(items));
+        }
         if let Ok(src) = &src {
             m.insert("records".into(), json!(src.rows.len()));
         }

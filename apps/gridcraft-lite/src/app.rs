@@ -517,8 +517,8 @@ impl App {
                 self.s.add_document(blank(n));
                 self.arrange();
             }
-            "open" | "saveAs" | "pdf" | "picture" => {
-                let name = ["open", "saveAs", "pdf", "picture"].into_iter().find(|n| *n == name).unwrap_or("open");
+            "open" | "saveAs" | "pdf" | "picture" | "import" => {
+                let name = ["open", "saveAs", "pdf", "picture", "import"].into_iter().find(|n| *n == name).unwrap_or("open");
                 self.file_dialog(name);
             }
             "save" => self.save(),
@@ -559,6 +559,7 @@ impl App {
             "pick" => self.pick_list(),
             "zoomList" | "fontList" | "sizeList" | "borderList" | "fillList" | "colorList" => self.drop(name),
             "spelling" => self.spelling(),
+            "pivot" | "pivotItems" | "pivotOptions" | "pivotDetails" | "pivotDelete" => return self.pivot_ui(name),
             "chartType" | "chartOptions" | "chartData" | "objectSize" | "shapeText" => {
                 if let Some(form) = self.object.and_then(|o| dialogs::object_form(&self.s, o, name)) {
                     self.show(form);
@@ -571,6 +572,29 @@ impl App {
             }
         }
         Ok(())
+    }
+
+    /// The PivotTable menu. Its dialogs are about the report the cursor is in.
+    fn pivot_ui(&mut self, name: &str) -> Result<()> {
+        let here = dialogs::pivot_here(&self.s);
+        match (name, here) {
+            ("pivot", None) => self.open_dialog("pivot"),
+            ("pivot", Some(_)) => self.open_dialog("pivotFields"),
+            (_, None) => self.say("Select a cell in a PivotTable first"),
+            ("pivotDetails", Some(pivot)) => return self.command("pivot.showDetails", json!({"pivot": pivot})),
+            ("pivotDelete", Some(pivot)) => {
+                let text = "Delete this PivotTable and its report?";
+                self.confirm(text, vec![("pivot.delete", json!({"pivot": pivot}))]);
+            }
+            (name, Some(_)) => self.open_dialog(name),
+        }
+        Ok(())
+    }
+
+    fn open_dialog(&mut self, name: &str) {
+        if let Some(form) = dialogs::build(&mut self.s, name) {
+            self.show(form);
+        }
     }
 
     fn paste_cells(&mut self) -> Result<()> {
@@ -834,6 +858,16 @@ impl App {
                 self.form = Some(form);
                 return Ok(());
             }
+            // A double click or Enter in these lists picks the item; no button is meant.
+            Reply::Open(id) if matches!(form.name, "pivotFields" | "pivotItems" | "scenarios") => {
+                if form.name == "pivotItems" {
+                    dialogs::toggle_item(&mut form, false);
+                } else {
+                    self.picked(&mut form, id);
+                }
+                self.form = Some(form);
+                return Ok(());
+            }
             Reply::Open(_) => 0,
         };
         self.touched = true;
@@ -845,6 +879,10 @@ impl App {
     fn picked(&mut self, form: &mut Form, id: &str) {
         let value = form.get(id);
         match (form.name, id) {
+            ("pivotFields", "list") => dialogs::pivot_picked(&mut self.s, form),
+            ("pivotItems", "field") => dialogs::filter_picked(&mut self.s, form),
+            ("pivotItems", _) => {}
+            ("scenarios", "list") => dialogs::scenario_picked(&mut self.s, form),
             ("function", "kind") => {
                 let names = dialogs::functions(&mut self.s, &value);
                 if let Some(f) = form.field("function") {
@@ -902,6 +940,19 @@ impl App {
                 let path = std::mem::take(&mut self.locked);
                 self.open(&path, json!({"password": form.get("password")}));
             }
+            ("pivotItems", 1 | 2) => {
+                let mut form = form;
+                dialogs::toggle_item(&mut form, button == 2);
+                self.keep(form, "");
+            }
+            ("solver", 0) => match dialogs::solve(&mut self.s, &form) {
+                Ok(lines) => {
+                    self.follow = true;
+                    self.ask("message", "Solver", &lines, &["OK"]);
+                    self.requests();
+                }
+                Err(e) => self.keep(form, &e),
+            },
             ("function", 0) => self.insert_function(&form.get("function")),
             ("find", 0) | ("replace", 0..=2) => self.find(form, button),
             ("filterTop" | "filterCustom", 0) => {
@@ -930,7 +981,7 @@ impl App {
     }
 
     fn submit(&mut self, form: Form, button: usize) {
-        let steps = match dialogs::submit(&self.s, &form, button, self.object) {
+        let steps = match dialogs::submit(&mut self.s, &form, button, self.object) {
             Ok(steps) => steps,
             Err(e) => return self.keep(form, &e),
         };
@@ -940,6 +991,9 @@ impl App {
                 match form.name {
                     "symbol" => self.form = Some(form),
                     "shape" | "chart" => self.select_newest(),
+                    // Stay open to go on with the next field or scenario.
+                    "pivotFields" => self.open_dialog(form.name),
+                    "scenarios" if button < 3 => self.open_dialog(form.name),
                     _ => {}
                 }
             }
@@ -1021,6 +1075,12 @@ impl App {
         match name {
             "open" => self.open(&path, json!({})),
             "saveAs" | "pdf" => self.write(name, &path),
+            "import" => {
+                let at = self.s.active().map(|d| d.selection.active.a1()).unwrap_or_default();
+                if let Err(e) = self.command("data.fromTextCsv", json!({"path": path, "at": at})) {
+                    self.fail(&e.to_string());
+                }
+            }
             _ => match self.s.execute("insert.picture", json!({"path": path})) {
                 Ok(_) => self.select_newest(),
                 Err(e) => self.fail(&told(&e)),
@@ -1228,7 +1288,9 @@ impl App {
 /// The button that closes a dialog without doing anything.
 fn last(name: &str) -> usize {
     match name {
-        "replace" | "spelling" => 3,
+        "replace" | "spelling" | "pivotFields" | "pivotItems" => 3,
+        "scenarios" => 4,
+        "advancedFilter" => 2,
         "comment" | "link" | "conditional" | "validation" | "name" | "unsaved" => 2,
         _ => 1,
     }

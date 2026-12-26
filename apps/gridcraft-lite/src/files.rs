@@ -7,7 +7,7 @@ use ruztpi_dialog::{FileDialog, FileIcon, HEIGHT, Outcome, WIDTH};
 use crate::lang::tr;
 
 use crate::canvas::{Canvas, R};
-use crate::dialogs::{DOCUMENTS, PICTURES, SAVES};
+use crate::dialogs::{DOCUMENTS, PICTURES, SAVES, TEXTS};
 
 const BAR: i32 = 20;
 const EDGE: i32 = 3;
@@ -38,12 +38,13 @@ impl From<Outcome> for Chosen {
 }
 
 impl Files {
-    /// `name` is the action: open, saveAs, pdf or picture. `current` is the document's
+    /// `name` is the action: open, saveAs, pdf, picture or import. `current` is the document's
     /// own file, which Save As may replace without asking.
     pub fn new(name: &'static str, dir: &Path, suggested: &str, current: Option<&Path>) -> Self {
         let (title, dialog) = match name {
             "saveAs" => ("", FileDialog::save(dir, suggested).extensions(&SAVES).current(current)),
             "pdf" => ("Export PDF", FileDialog::save(dir, suggested).extensions(&["pdf"])),
+            "import" => ("Import Text", FileDialog::open(dir).extensions(&TEXTS)),
             "picture" => ("Insert Picture", FileDialog::open(dir).extensions(&PICTURES).icon(FileIcon::Picture)),
             _ => ("", FileDialog::open(dir).extensions(&DOCUMENTS)),
         };

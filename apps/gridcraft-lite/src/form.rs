@@ -12,6 +12,8 @@ const TITLE: i32 = 22;
 const TAB_H: i32 = 24;
 const LABEL: i32 = 112;
 const PAD: i32 = 12;
+/// Of a dialog, in a window wide enough.
+const WIDTH: i32 = 430;
 const BUTTON: (i32, i32) = (92, 24);
 const PALETTE: (i32, i32) = (16, 24);
 
@@ -205,7 +207,7 @@ impl Field {
         let mut f = Self::new(id, label, Kind::Choice);
         f.list.sel = items.iter().position(|i| i == value);
         f.list.items = items;
-        f.list.words = !matches!(id, "font" | "sheet" | "column" | "column2" | "column3" | "format");
+        f.list.words = !matches!(id, "font" | "sheet" | "column" | "column2" | "column3" | "format" | "field");
         value.clone_into(&mut f.text);
         f
     }
@@ -424,7 +426,7 @@ impl Form {
     pub fn words(&self) -> Vec<(&str, i32)> {
         let mut all = vec![(self.title.as_str(), 400)];
         all.extend(self.tabs.iter().map(|t| (*t, 90)));
-        all.extend(self.buttons.iter().map(|b| (*b, BUTTON.0 - 8)));
+        all.extend(self.buttons.iter().map(|b| (*b, self.button_width() - 8)));
         for f in &self.fields {
             let room = match (&f.kind, f.half) {
                 (Kind::Check(_), _) => 430 / 2 - PAD - 4 - 19,
@@ -463,7 +465,7 @@ impl Form {
     }
 
     pub fn place(&mut self, window: R) {
-        let w = 430.min(window.w);
+        let w = WIDTH.min(window.w);
         let top = TITLE + 8 + if self.tabs.is_empty() { 0 } else { TAB_H };
         let (mut y, mut tab, mut low) = (top, 0, top);
         let mut left = false;
@@ -512,9 +514,15 @@ impl Form {
         }
     }
 
+    /// Narrower when a row of them would not fit.
+    fn button_width(&self) -> i32 {
+        BUTTON.0.min((WIDTH - 2 * PAD + 6) / (self.buttons.len() as i32).max(1) - 6)
+    }
+
     fn button(&self, i: usize) -> R {
         let from_right = (self.buttons.len() - i) as i32;
-        R::new(self.r.right() - PAD + 6 - from_right * (BUTTON.0 + 6), self.r.bottom() - BUTTON.1 - 10, BUTTON.0, BUTTON.1)
+        let w = self.button_width();
+        R::new(self.r.right() - PAD + 6 - from_right * (w + 6), self.r.bottom() - BUTTON.1 - 10, w, BUTTON.1)
     }
 
     fn drop_list(&mut self, window: R) {
