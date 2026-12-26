@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use gridcraft_core::{CellRef, RangeRef, region};
+use gridcraft_core::{CellRef, RangeRef};
 use gridcraft_engine::selection::Selection;
 use gridcraft_engine::{DocState, EngineError, Session, Trust, UiRequest, io};
 use gridcraft_model::{CalcMode, ObjRef, Style, StyleTable, Workbook};
@@ -26,6 +26,7 @@ use crate::lang::{fill, tr};
 use crate::objects::Objects;
 use crate::preview;
 use crate::suggest::Suggest;
+use crate::system;
 use crate::xwin::Window;
 use crate::{Result, TITLE, menu};
 
@@ -245,11 +246,6 @@ fn shortcuts() -> HashMap<(u8, String), String> {
     keys
 }
 
-fn locale() -> String {
-    let var = |name: &&str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    ["LC_ALL", "LC_NUMERIC", "LANG"].iter().find_map(var).filter(|l| !matches!(l.as_str(), "C" | "POSIX" | "C.UTF-8")).unwrap_or_else(|| "id".into())
-}
-
 /// Three empty sheets in the classic default font and row height.
 fn blank(n: usize) -> DocState {
     let mut wb = Workbook::new();
@@ -264,7 +260,7 @@ fn blank(n: usize) -> DocState {
     for sh in &mut wb.sheets {
         Arc::make_mut(sh).default_row_height = 17.0;
     }
-    wb.region = region::lookup(&locale());
+    wb.region = system::region();
     DocState::new(wb, None, format!("Book{n}"), Trust::Local)
 }
 
@@ -296,7 +292,7 @@ pub(crate) fn run(files: &[PathBuf]) -> Result<()> {
     let win = Window::new(800, 560)?;
     let mut s = Session::new();
     // Without this the session gives every document it runs a command on its own en-US region.
-    s.set_system_region(region::lookup(&locale()));
+    s.set_system_region(system::region());
     s.prefs.sheets_in_new_workbook = 3;
     s.prefs.user_name = std::env::var("USER").unwrap_or_default();
     // The session runs commands while no lock on the fonts is held, so this can take it.

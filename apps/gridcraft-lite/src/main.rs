@@ -22,6 +22,7 @@ mod objects;
 mod paint;
 mod preview;
 mod suggest;
+mod system;
 mod xwin;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
